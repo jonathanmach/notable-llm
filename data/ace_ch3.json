@@ -1,0 +1,263 @@
+[
+  {
+    "id": "ace-ch3-q1",
+    "question": "You are designing cloud applications for a healthcare provider. The records management application will manage medical information for patients. Access to this data is limited to a small number of employees. The billing department application will have insurance and payment information. Another group of employees will have access to billing information. In addition, the billing system will have two components: a private insurance billing system and a government payer billing system. Government regulations require that software used to bill the government must be isolated from other software systems. Which of the following resource hierarchies would meet these requirements and provide the most flexibility to adapt to changing requirements?",
+    "options": [
+      "One organization, with folders for records management and billing. The billing folder would have private insurer and government payer folders within it. Common constraints would be specified in organization-level policies. Other policies would be defined at the appropriate folder.",
+      "One folder for records management, one for billing, and no organization. Policies defined at the folder level.",
+      "One organization, with folders for records management, private insurer, and government payer below the organization. All constraints would be specified in organization-level policies. All folders would have the same policy constraints.",
+      "None of the above."
+    ],
+    "correct": 0,
+    "explanation": "Option A separates the two main applications into their own folders and further allows separating private insurance from government payer by using folders for each. This satisfies the regulatory need to keep the government payer software isolated from other software. Option B does not include an organization, which is the root of the resource hierarchy. Option C is not flexible regarding differences in constraints on different applications. Option D is false because option A does meet the requirements.",
+    "topic": "Resource Hierarchy"
+  },
+  {
+    "id": "ace-ch3-q2",
+    "question": "When you create a hierarchy, you can have more than one of which structure?",
+    "options": [
+      "Organization only",
+      "Folder only",
+      "Folder and project",
+      "Project only"
+    ],
+    "correct": 2,
+    "explanation": "Resource hierarchies have a single organization at the root, which makes option C correct. Below that, there are folders that can contain other folders or projects. Folders can contain multiple folders and multiple projects.",
+    "topic": "Resource Hierarchy"
+  },
+  {
+    "id": "ace-ch3-q3",
+    "question": "You are designing an application that uses a series of services to transform data from its original form into a format suitable for use in a data warehouse. Your transformation application will write to the message queue as it processes each input file. You don't want to give users permission to write to the message queue. You could allow the application to write to the message queue by using which of the following?",
+    "options": [
+      "Billing account",
+      "Service account",
+      "Messaging account",
+      "Folder"
+    ],
+    "correct": 1,
+    "explanation": "Service accounts are designed to give applications or VMs permission to perform tasks. Billing accounts are for associating charges with a payment method. Folders are part of resource hierarchies and have nothing to do with enabling an application to perform a task. Messaging accounts are a fictitious option.",
+    "topic": "Service Accounts"
+  },
+  {
+    "id": "ace-ch3-q4",
+    "question": "Your company has several policies that need to be enforced for all projects. You decide to apply policies to the resource hierarchy. Not long after you apply the policies, an engineer finds that an application that had worked prior to implementing policies is no longer working. The engineer would like you to create an exception for the application. How can you override a policy inherited from another entity in the resource hierarchy?",
+    "options": [
+      "Inherited policies can be overridden by defining a policy at a folder or project level.",
+      "Inherited policies cannot be overridden.",
+      "Policies can be overridden by linking them to service accounts.",
+      "Policies can be overridden by linking them to billing accounts."
+    ],
+    "correct": 0,
+    "explanation": "Inherited policies can be overridden by defining a policy at a folder or project level. Service accounts and billing accounts are not part of the resource hierarchy and are not involved in overriding policies.",
+    "topic": "IAM Policies"
+  },
+  {
+    "id": "ace-ch3-q5",
+    "question": "Constraints are used in resource hierarchy policies. Which of the following are types of constraints allowed?",
+    "options": [
+      "Allow a specific set of values.",
+      "Deny a specific set of values.",
+      "Deny a value and all its child values.",
+      "Allow all allowed values.",
+      "All of the above."
+    ],
+    "correct": 4,
+    "explanation": "All of the listed types of constraints are supported in policies.",
+    "topic": "IAM Policies"
+  },
+  {
+    "id": "ace-ch3-q6",
+    "question": "A team with four members wants you to set up a project that needs only general permissions for all resources. You are granting each person a basic role for different levels of access, depending on their responsibilities in the project. Which of the following are not included as basic roles in Google Cloud?",
+    "options": [
+      "Owner",
+      "Publisher",
+      "Editor",
+      "Viewer"
+    ],
+    "correct": 1,
+    "explanation": "Option B is the correct answer because Publisher is not a primitive role. Owner, Editor, and Viewer are the three basic roles in Google Cloud.",
+    "topic": "IAM Roles"
+  },
+  {
+    "id": "ace-ch3-q7",
+    "question": "You are deploying a new custom application and want to delegate some administration tasks to DevOps engineers. They do not need all the privileges of a full application administrator, but they do need a subset of those privileges. What kind of role should you use to grant those privileges?",
+    "options": [
+      "Basic",
+      "Predefined",
+      "Advanced",
+      "Custom"
+    ],
+    "correct": 3,
+    "explanation": "Basic roles only include the Owner, Editor, and Viewer permissions. Predefined roles are designed for Google Cloud products and services, like App Engine and BigQuery. For a custom application, you can create sets of privileges that give the user with that role as much permission as needed but not more.",
+    "topic": "IAM Roles"
+  },
+  {
+    "id": "ace-ch3-q8",
+    "question": "An app for a finance company needs access to a database and a Cloud Storage bucket. There is no predefined role that grants all the needed permissions without granting some permissions that are not needed. You decide to create a custom role. When defining custom roles, you should follow which of the following principles?",
+    "options": [
+      "Rotation of duties",
+      "Least principle",
+      "Defense in depth",
+      "Least privilege"
+    ],
+    "correct": 3,
+    "explanation": "Users should have only the privileges that are needed to carry out their duties. This is the principle of least privilege. Rotation of duties is another security principle related to having different people perform a task at different times. Defense in depth is the practice of using multiple security controls to protect the same asset. Option B is not a real security principle.",
+    "topic": "IAM Roles"
+  },
+  {
+    "id": "ace-ch3-q9",
+    "question": "How many organizations can you create in a resource hierarchy?",
+    "options": [
+      "1",
+      "2",
+      "3",
+      "Unlimited"
+    ],
+    "correct": 0,
+    "explanation": "A resource hierarchy has only one organization, which makes option A correct. You can, however, create multiple folders and projects within a resource hierarchy.",
+    "topic": "Resource Hierarchy"
+  },
+  {
+    "id": "ace-ch3-q10",
+    "question": "You are contacted by the finance department of your company for advice on how to automate payments for Google Cloud services. What kind of account would you recommend setting up?",
+    "options": [
+      "Service account",
+      "Billing account",
+      "Resource account",
+      "Credit account"
+    ],
+    "correct": 1,
+    "explanation": "The billing account is used to specify payment information and should be used to set up automatic payments. Service accounts are used to grant privileges to a VM and are not related to billing and payments. Resource accounts and credit accounts do not exist.",
+    "topic": "Billing"
+  },
+  {
+    "id": "ace-ch3-q11",
+    "question": "You are experimenting with Google Cloud for your company. You do not have permission to incur costs. How can you experiment with Google Cloud without incurring charges?",
+    "options": [
+      "You can't; all services incur charges.",
+      "You can use a personal credit card to pay for charges.",
+      "You can use only free services in Google Cloud.",
+      "You can use only serverless products, which are free to use."
+    ],
+    "correct": 2,
+    "explanation": "Google Cloud offers a free service level for many products, which makes option C the correct answer. You can use these services without having to set up a billing account. Google charges for serverless products, such as Cloud Functions and App Engine, when customers exceed the amount allowed under the free tier.",
+    "topic": "Billing"
+  },
+  {
+    "id": "ace-ch3-q12",
+    "question": "The CFO of your company is concerned that they will learn of unusually high cloud computing bills only after charges have been incurred. What mechanism in Google Cloud could be used to address the CFO's concern?",
+    "options": [
+      "Cloud Monitoring",
+      "Cloud Logging",
+      "Budgeting and Alerting",
+      "Policy Constraints"
+    ],
+    "correct": 2,
+    "explanation": "Budgeting and Alerting allows you to specify a budget. When specified percentages of that budget is spent, alerts can be generated. Cloud Monitoring is an observability service for application and infrastructure performance, not billing. Cloud Logging is an observability service for collecting information about events in services and infrastructure. Policy Constraints are a mechanism for restricting how resources can be used.",
+    "topic": "Billing"
+  },
+  {
+    "id": "ace-ch3-q13",
+    "question": "A large enterprise is planning to use Google Cloud across several subdivisions. Each subdivision is managed independently and has its own budget. Most subdivisions plan to spend tens of thousands of dollars per month. How would you recommend they set up their billing account(s)?",
+    "options": [
+      "Use a single self-service billing account.",
+      "Use multiple self-service billing accounts.",
+      "Use a single invoiced billing account.",
+      "Use multiple invoiced billing accounts."
+    ],
+    "correct": 3,
+    "explanation": "Large enterprises should use invoicing when incurring large charges, which makes option D the right answer. A self-service account is appropriate only for amounts that are within the credit limits of credit cards. Since the subdivisions are independently managed and have their own budgets, each should have its own billing accounts.",
+    "topic": "Billing"
+  },
+  {
+    "id": "ace-ch3-q14",
+    "question": "An application administrator is responsible for managing all resources in a project. They want to delegate responsibility for several service accounts to another administrator. If additional service accounts are created, the other administrator should manage those as well. What is the best way to delegate privileges needed to manage the service accounts?",
+    "options": [
+      "Grant iam.serviceAccountUser to the administrator at the project level.",
+      "Grant iam.serviceAccountUser to the administrator at the service account level.",
+      "Grant iam.serviceProjectAccountUser to the administrator at the project level.",
+      "Grant iam.serviceProjectAccountUser to the administrator at the service account level."
+    ],
+    "correct": 0,
+    "explanation": "When a user is granted iam.serviceAccountUser at the project level, that user can manage all service accounts in the project, so option A is correct. If a new service account is created, they will automatically have privilege to manage that service account. Granting iam.serviceAccountUser at the service account level would require setting the role for all service accounts, and a new service account would require granting the role again. iam.serviceProjectAccountUser is a fictional role.",
+    "topic": "Service Accounts"
+  },
+  {
+    "id": "ace-ch3-q15",
+    "question": "You work for a retailer with a large number of stores. Every night the stores upload daily sales data. You have been tasked with creating a service that verifies the uploads every night. You decide to use a service account. Your manager questions the security of your proposed solution, particularly about authenticating the service account. You explain the authentication mechanism used by service accounts. What authentication mechanism is used?",
+    "options": [
+      "Username and password",
+      "Two-factor authentication",
+      "Encryption keys",
+      "Biometrics"
+    ],
+    "correct": 2,
+    "explanation": "When a service account is created, Google generates encryption keys for authentication, making option C correct. Usernames and passwords are not an option for service accounts. Two-factor authentication is an authentication practice that requires two forms of authentication, such as a username password pair and a code from an authentication device. Biometrics cannot be used by services and is not an option.",
+    "topic": "Service Accounts"
+  },
+  {
+    "id": "ace-ch3-q16",
+    "question": "What objects in Google Cloud are sometimes treated as resources and sometimes as identities?",
+    "options": [
+      "Billing accounts",
+      "Service accounts",
+      "Projects",
+      "Roles"
+    ],
+    "correct": 1,
+    "explanation": "Service accounts are resources that are managed by administrators, but they also function as identities that can be assigned roles, which makes option B the correct answer. Billing accounts are not related to identities. Projects are not identities; they cannot take on roles. Roles are resources but not identities. They can take on privileges, but those privileges are used only when they are attached to an identity.",
+    "topic": "Service Accounts"
+  },
+  {
+    "id": "ace-ch3-q17",
+    "question": "You plan to develop a web application using products from the Google Cloud that already include established roles for managing permissions such as read-only access or the ability to delete old versions. Which of the following roles offers these capabilities?",
+    "options": [
+      "Basic roles",
+      "Predefined roles",
+      "Custom roles",
+      "Application roles"
+    ],
+    "correct": 1,
+    "explanation": "Predefined roles are defined for a particular product, such as Cloud Run or Compute Engine, so option B is the right answer. They bundle privileges often needed together when managing or using a service. Basic roles are building blocks for other roles. Custom roles are created by users to meet their particular needs; the Application role is a fictitious role.",
+    "topic": "IAM Roles"
+  },
+  {
+    "id": "ace-ch3-q18",
+    "question": "You are reviewing a new Google Cloud account created for use by the finance department. An auditor has questions about who can create projects by default. You explain who has privileges to create projects by default. Who is included?",
+    "options": [
+      "Only project administrators",
+      "All users",
+      "Only users without the role resourcemanager.projects.create",
+      "Only billing account users"
+    ],
+    "correct": 1,
+    "explanation": "By default all users in an organization can create projects, which makes option B correct. The role resourcemanager.projects.create allows users to create projects. The billing account is not associated with creating projects.",
+    "topic": "Resource Hierarchy"
+  },
+  {
+    "id": "ace-ch3-q19",
+    "question": "How many projects can be created in an account?",
+    "options": [
+      "10.",
+      "25.",
+      "There is no limit.",
+      "Each account has a limit determined by Google."
+    ],
+    "correct": 3,
+    "explanation": "The maximum number of organizations is determined on a per-account basis by Google, so option D is the correct answer. If you need additional organizations, you can contact Google and ask for an increase in your limit.",
+    "topic": "Resource Hierarchy"
+  },
+  {
+    "id": "ace-ch3-q20",
+    "question": "You are planning how to grant privileges to users of your company's Google Cloud account. You need to document what each user will be able to do. Auditors are most concerned about a role called Organization Administrator. You explain that users with that role can perform a number of tasks, which include all of the following except which one?",
+    "options": [
+      "Defining the structure of the resource hierarchy",
+      "Determining what permissions a user should be assigned",
+      "Defining IAM policies over the resource hierarchy",
+      "Delegating other management roles to other users"
+    ],
+    "correct": 1,
+    "explanation": "Users with the Organization Administrator role are not necessarily responsible for determining what permissions should be assigned to users. That is determined based on the person's role in the organization and the security policies established within the organization, which makes option B correct.",
+    "topic": "IAM Roles"
+  }
+]
