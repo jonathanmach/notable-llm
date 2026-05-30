@@ -1,0 +1,38 @@
+# --- Dependencies ---
+node_modules/
+
+# --- Build output ---
+frontend/dist/
+frontend/dist-ssr/
+# built frontend served by the Go backend
+backend/static/
+# compiled Go binary
+backend/quiz-app
+*.exe
+
+# --- Database (SQLite runtime data + WAL/SHM sidecars) ---
+# Seed data under data/*.json is tracked; only the live DB is ignored.
+*.db
+*.db-shm
+*.db-wal
+
+# --- Environment / secrets ---
+.env
+.env.*
+!.env.example
+
+# --- Logs ---
+*.log
+logs/
+
+# --- Editor / OS cruft ---
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.swp
+*.sw?
+
+# --- Claude Code (local/personal settings only) ---
+.claude/settings.local.json

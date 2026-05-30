@@ -1,0 +1,262 @@
+[
+  {
+    "id": "ace-ch1-q1",
+    "question": "Which of the following is an option for choosing a computing resource in Google Cloud?",
+    "options": [
+      "Cache",
+      "Virtual machine (VM)",
+      "Block",
+      "Subnet"
+    ],
+    "correct": 1,
+    "explanation": "A basic unit for purchasing computing resources in Google Cloud is the virtual machine (VM). A cache is a low-latency storage system. A block is a unit of storage on persistent disks. A subnet is a networking abstraction.",
+    "topic": "Computing Resources"
+  },
+  {
+    "id": "ace-ch1-q2",
+    "question": "If you use a cluster that is managed by a cloud provider, which of these will be managed for you by the cloud provider?",
+    "options": [
+      "Monitoring",
+      "Networking",
+      "Some security management tasks",
+      "All of the above"
+    ],
+    "correct": 3,
+    "explanation": "When using managed clusters, the cloud provider will monitor the health of servers (nodes) in the cluster, set up networking between nodes, and configure firewall and other security controls.",
+    "topic": "Managed Services"
+  },
+  {
+    "id": "ace-ch1-q3",
+    "question": "You need serverless computing for file processing and running the back end of a website; which two products can you choose from Google Cloud?",
+    "options": [
+      "Kubernetes Engine and Compute Engine",
+      "Cloud Run and Cloud Functions",
+      "Cloud Functions and Compute Engine",
+      "Cloud Functions and Kubernetes Engine"
+    ],
+    "correct": 1,
+    "explanation": "Cloud Run is a serverless platform for running containers, and Cloud Functions is a service for executing short-running functions in response to events. Kubernetes Engine is a managed cluster service. Both Kubernetes Engine and Compute Engine require you to configure servers and are not serverless.",
+    "topic": "Serverless Computing"
+  },
+  {
+    "id": "ace-ch1-q4",
+    "question": "You have been asked to design a storage system for a web application that allows users to upload large data files to be analyzed by a data analytics workflow. The files should be stored in a high-availability storage system. Filesystem functionality is not required. Which storage system in Google Cloud should be used?",
+    "options": [
+      "Block storage",
+      "Object storage",
+      "Cache",
+      "Network File System"
+    ],
+    "correct": 1,
+    "explanation": "Object storage (Cloud Storage) provides redundantly stored objects without limits on the amount of data you can store. Since filesystem functionality is not required, NFS is not needed. Block storage requires managing your own replication for high availability. Caches are transient, in-memory storage and are not high-availability, persistent storage systems.",
+    "topic": "Storage"
+  },
+  {
+    "id": "ace-ch1-q5",
+    "question": "All block storage systems use what block size?",
+    "options": [
+      "4 KB",
+      "8 KB",
+      "16 KB",
+      "Block size can vary"
+    ],
+    "correct": 3,
+    "explanation": "Block sizes in a block storage system can vary. Block size is established when a filesystem is created. In Linux, 4 KB block sizes are commonly used, but this is not a fixed requirement.",
+    "topic": "Storage"
+  },
+  {
+    "id": "ace-ch1-q6",
+    "question": "You have been asked to set up network security in a virtual private cloud. Your company wants to have multiple subnetworks and limit traffic between the subnetworks. Which network security control would you use to control the flow of traffic between subnets?",
+    "options": [
+      "Identity access management",
+      "Router",
+      "Firewall",
+      "IP address table"
+    ],
+    "correct": 2,
+    "explanation": "Firewalls in Google Cloud are software-defined network controls that limit the flow of traffic into and out of a network or subnetwork. Routers move traffic to appropriate destinations on the network. Identity access management is used for authenticating and authorizing users. IP address tables are not a security control.",
+    "topic": "Networking"
+  },
+  {
+    "id": "ace-ch1-q7",
+    "question": "When you create a machine learning service to learn how to classify objects using tabular data, what type of servers should you choose to manage compute resources?",
+    "options": [
+      "Virtual machines (VMs)",
+      "Clusters of VMs",
+      "No servers; you should use specialized services, which are serverless",
+      "VMs running Linux only"
+    ],
+    "correct": 2,
+    "explanation": "Specialized services in Google Cloud, like AutoML, are serverless. Google manages the compute resources used by the services. There is no need for a user to allocate or manage servers.",
+    "topic": "Machine Learning"
+  },
+  {
+    "id": "ace-ch1-q8",
+    "question": "When does investing in servers for extended periods of time, such as committing to use servers for three to five years, work well?",
+    "options": [
+      "When a company is just starting up",
+      "When a company can accurately predict server need for an extended period of time",
+      "When a company has a fixed IT budget",
+      "When a company has a variable IT budget"
+    ],
+    "correct": 1,
+    "explanation": "Investing in servers works well when an organization can accurately predict the number of servers and other equipment it will need for an extended period and can utilize that equipment consistently. Startups lack the history needed to predict needs. Budget type (fixed or variable) does not determine whether server investment is wise.",
+    "topic": "Cloud Economics"
+  },
+  {
+    "id": "ace-ch1-q9",
+    "question": "Your company is based in North America and will be running a virtual server for batch processing invoices. What factor determines the unit per minute cost?",
+    "options": [
+      "The time of day the virtual machine (VM) is run",
+      "The characteristics of the server",
+      "The application you run",
+      "None of the above"
+    ],
+    "correct": 1,
+    "explanation": "The characteristics of the server, such as the number of virtual CPUs, the amount of memory, and the region where you run the VM, influence the cost. Time of day is not a factor, nor is the type of application you run on the VM.",
+    "topic": "Cloud Economics"
+  },
+  {
+    "id": "ace-ch1-q10",
+    "question": "You plan to use AutoML to analyze sales data and predict product demand in the near future. You plan to analyze between 1,000 and 2,500 products per hour. How many VMs should you allocate to meet peak demand?",
+    "options": [
+      "1",
+      "10",
+      "25",
+      "None; AutoML is a serverless service"
+    ],
+    "correct": 3,
+    "explanation": "AutoML is one of Google Cloud's specialized services. Users of the service do not need to configure any VMs to use the service. It is fully managed and serverless.",
+    "topic": "Machine Learning"
+  },
+  {
+    "id": "ace-ch1-q11",
+    "question": "You have to run a number of services to support an application. Which of the following is a good deployment model?",
+    "options": [
+      "Run on a large, single VM",
+      "Use containers in a managed cluster",
+      "Use two large VMs, making one of them read only",
+      "Use a small VM for all services and increase the size of the VM when CPU utilization exceeds 90 percent"
+    ],
+    "correct": 1,
+    "explanation": "Containers give the most flexibility for using the resources of a cluster efficiently, and orchestration platforms reduce the operations overhead. A single VM creates a single point of failure. Using two VMs with one read-only is not useful without a database context. Scaling a small VM only after hitting 90% CPU delivers poor-quality service to users.",
+    "topic": "Computing Resources"
+  },
+  {
+    "id": "ace-ch1-q12",
+    "question": "You have created a VM. Which of the following system administration operations are you allowed to perform on it?",
+    "options": [
+      "Configure the filesystem",
+      "Patch operating system software",
+      "Change file and directory permissions",
+      "All of the above"
+    ],
+    "correct": 3,
+    "explanation": "All of the listed operations are available to a system administrator after creating a VM in Google Cloud.",
+    "topic": "Computing Resources"
+  },
+  {
+    "id": "ace-ch1-q13",
+    "question": "Cloud Filestore is based on what filesystem technology?",
+    "options": [
+      "Network File System (NFS)",
+      "XFS",
+      "EXT4",
+      "ReiserFS"
+    ],
+    "correct": 0,
+    "explanation": "Cloud Filestore is based on the Network File System (NFS), which is a distributed file management system. XFS, EXT4, and ReiserFS are filesystems supported by Linux but are not the basis for Cloud Filestore.",
+    "topic": "Storage"
+  },
+  {
+    "id": "ace-ch1-q14",
+    "question": "When creating resources in Google Cloud, those resources are always part of what?",
+    "options": [
+      "Virtual private cloud",
+      "Subdomain",
+      "Cluster",
+      "None of the above"
+    ],
+    "correct": 0,
+    "explanation": "When you create resources, they are created within a VPC. Resources are not accessible outside the VPC unless explicitly configured. A subdomain is related to web domains. Clusters may be in your network, but not all resources are in a cluster.",
+    "topic": "Networking"
+  },
+  {
+    "id": "ace-ch1-q15",
+    "question": "You need to store data for an application and are using a cache. How will the cache affect data retrieval?",
+    "options": [
+      "A cache improves the execution of client-side JavaScript",
+      "A cache will continue to store data even if power is lost, improving availability",
+      "Caches can get out of sync with the system of truth",
+      "Using a cache will reduce latency, since retrieving from a cache is faster than retrieving from SSDs or HDDs"
+    ],
+    "correct": 3,
+    "explanation": "Caches use memory, making them the fastest storage type for reading data. A cache has no effect on client-side JavaScript. Caches can lose data if power is lost. While caches can get out of sync with the system of truth, the primary purpose and effect is faster read times compared to SSDs and HDDs.",
+    "topic": "Storage"
+  },
+  {
+    "id": "ace-ch1-q16",
+    "question": "Why can cloud providers offer elastic resource allocation?",
+    "options": [
+      "Cloud providers can take resources from lower-priority customers and give them to higher-priority customers",
+      "Extensive resources and the ability to quickly shift resources between customers enables public cloud providers to offer elastic resource allocation more efficiently than can be done in smaller data centers",
+      "They charge more the more resources you use",
+      "They don't"
+    ],
+    "correct": 1,
+    "explanation": "Cloud providers have large capacity and can quickly allocate those resources to different customers. With a mix of customers and workloads, they can optimize the allocation of resources. Cloud providers do not take resources from one customer to give them to another (except preemptible instances). Cloud providers usually offer discounts for increased use.",
+    "topic": "Cloud Economics"
+  },
+  {
+    "id": "ace-ch1-q17",
+    "question": "What is not a characteristic of specialized services in Google Cloud?",
+    "options": [
+      "They are serverless; you do not need to configure servers or clusters",
+      "They provide a specific function, such as translating text or analyzing images",
+      "They require monitoring by the user",
+      "They provide an API to access the functionality of the service"
+    ],
+    "correct": 2,
+    "explanation": "Specialized services are monitored by Google so that users do not have to monitor them. They provide specific compute functionality, do not require users to configure any resources, and provide APIs — but they do NOT require user monitoring.",
+    "topic": "Managed Services"
+  },
+  {
+    "id": "ace-ch1-q18",
+    "question": "Your client's transactions must access a drive attached to a VM that allows for random access to parts of files. What kind of storage does the attached drive provide?",
+    "options": [
+      "Object storage",
+      "Block storage",
+      "NoSQL storage",
+      "SQL storage"
+    ],
+    "correct": 1,
+    "explanation": "Attached drives are block storage devices. Cloud Storage is an object storage service and does not attach directly to a VM. NoSQL is a type of database, not a storage system. SQL is a query language, not a storage type.",
+    "topic": "Storage"
+  },
+  {
+    "id": "ace-ch1-q19",
+    "question": "You are deploying a new relational database to support a web application. Which type of storage system would you use to store data files of the database?",
+    "options": [
+      "Object storage",
+      "Data storage",
+      "Block storage",
+      "Cache"
+    ],
+    "correct": 2,
+    "explanation": "Databases require persistent storage on block devices. Object storage does not provide data block or filesystem storage. Data storage is not a recognized storage type. Caches are volatile and not suitable for persistently storing data files.",
+    "topic": "Storage"
+  },
+  {
+    "id": "ace-ch1-q20",
+    "question": "A user prefers services that require minimal setup; why would you recommend Cloud Storage, Cloud Run, and Cloud Functions?",
+    "options": [
+      "They are charged only by time",
+      "They are serverless",
+      "They require a user to configure VMs",
+      "They can only run applications written in Go"
+    ],
+    "correct": 1,
+    "explanation": "All three services are serverless, so the user does not need to configure VMs. Cloud Storage is charged based on time and size of data stored. Cloud Run and Cloud Functions are not restricted to the Go language.",
+    "topic": "Serverless Computing"
+  }
+]

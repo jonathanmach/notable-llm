@@ -1,0 +1,94 @@
+package main
+
+import (
+	"fmt"
+	"log"
+	"net/http"
+	"os"
+	"path/filepath"
+	"quiz-app/backend/db"
+	"quiz-app/backend/handlers"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/go-chi/chi/v5/middleware"
+	"github.com/go-chi/cors"
+)
+
+func main() {
+	dbPath := os.Getenv("DB_PATH")
+	if dbPath == "" {
+		dbPath = "../data/quiz.db"
+	}
+	port := os.Getenv("PORT")
+	if port == "" {
+		port = "8090"
+	}
+
+	db.Init(dbPath)
+
+	r := chi.NewRouter()
+	r.Use(middleware.Logger)
+	r.Use(middleware.Recoverer)
+	r.Use(cors.Handler(cors.Options{
+		AllowedOrigins: []string{"*"},
+		AllowedMethods: []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"},
+		AllowedHeaders: []string{"Accept", "Content-Type"},
+	}))
+
+	// Serve embedded frontend if static dir exists (Docker production build)
+	staticDir := filepath.Join(filepath.Dir(os.Args[0]), "static")
+	if info, err := os.Stat(staticDir); err == nil && info.IsDir() {
+		fs := http.FileServer(http.Dir(staticDir))
+		r.Get("/*", func(w http.ResponseWriter, r *http.Request) {
+			path := filepath.Join(staticDir, r.URL.Path)
+			if _, err := os.Stat(path); os.IsNotExist(err) {
+				http.ServeFile(w, r, filepath.Join(staticDir, "index.html"))
+				return
+			}
+			fs.ServeHTTP(w, r)
+		})
+	}
+
+	r.Route("/api", func(r chi.Router) {
+		// Folders
+		r.Get("/folders", handlers.ListFolders)
+		r.Post("/folders", handlers.CreateFolder)
+		r.Put("/folders/{id}", handlers.UpdateFolder)
+		r.Delete("/folders/{id}", handlers.DeleteFolder)
+		r.Get("/folders/{id}/analytics", handlers.GetFolderAnalytics)
+
+		// Data sources (folder-scoped)
+		r.Get("/folders/{fid}/datasources", handlers.ListDataSources)
+		r.Post("/folders/{fid}/datasources/import", handlers.ImportDataSource)
+		r.Delete("/datasources/{id}", handlers.DeleteDataSource)
+
+		// Questions + topics (for quiz/attempt creation)
+		r.Get("/questions", handlers.ListQuestions)
+		r.Get("/topics", handlers.ListTopics)
+
+		// Saved quizzes
+		r.Get("/folders/{fid}/quizzes", handlers.ListQuizzes)
+		r.Post("/folders/{fid}/quizzes", handlers.CreateQuiz)
+		r.Delete("/quizzes/{id}", handlers.DeleteQuiz)
+		r.Get("/quizzes/{id}", handlers.GetQuizWithQuestions)
+
+		// Play / retake saved quizzes → creates an Attempt
+		r.Post("/quizzes/{id}/play", handlers.PlayQuiz)
+		r.Post("/quizzes/{id}/retake", handlers.RetakeQuiz)
+
+		// Ephemeral attempt
+		r.Post("/folders/{fid}/attempts", handlers.StartEphemeralAttempt)
+
+		// In-progress attempts for a folder (resume list)
+		r.Get("/folders/{fid}/attempts/active", handlers.ListActiveAttempts)
+
+		// Attempt detail + submit
+		r.Get("/attempts/{id}", handlers.GetAttempt)
+		r.Delete("/attempts/{id}", handlers.DeleteAttempt)
+		r.Post("/attempts/{id}/responses", handlers.SubmitResponse)
+		r.Patch("/attempts/{id}/complete", handlers.CompleteAttempt)
+	})
+
+	fmt.Printf("Quiz API listening on :%s\n", port)
+	log.Fatal(http.ListenAndServe(":"+port, r))
+}
