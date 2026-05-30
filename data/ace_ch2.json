@@ -1,0 +1,263 @@
+[
+  {
+    "id": "ace-ch2-q1",
+    "question": "You are planning to deploy an SaaS application for customers in North America, Europe, and Asia. To maintain scalability, you will need to distribute workload across servers in multiple regions. Which Google Cloud service would you use to implement the workload distribution?",
+    "options": [
+      "Cloud DNS",
+      "Cloud Spanner",
+      "Cloud Load Balancing",
+      "Cloud CDN"
+    ],
+    "correct": 2,
+    "explanation": "Cloud Load Balancing distributes workloads within and across regions, provides health checks, and implements autoscaling. Cloud DNS provides domain name services, such as translating a URL like www.example.com to an IP address. Cloud Spanner is a distributed relational database but does not implement workload distribution. Cloud CDN distributes content across regions to reduce latency when delivering content to users across the globe.",
+    "topic": "Load Balancing"
+  },
+  {
+    "id": "ace-ch2-q2",
+    "question": "You have decided to deploy a set of microservices using containers. The microservices will maintain state in the container. You could install and manage Docker on Compute Engine instances, but you'd rather have Google Cloud provide some container management services. Which are two Google Cloud services that allow you to run containers in a managed service?",
+    "options": [
+      "App Engine standard environment and App Engine flexible environment",
+      "Kubernetes Engine and App Engine standard environment",
+      "Kubernetes Engine and Cloud Run environment",
+      "App Engine standard environment and Cloud Functions"
+    ],
+    "correct": 2,
+    "explanation": "Cloud Run allows you to run containers in a serverless service. Kubernetes Engine is an orchestration platform for running containers. Both provide container management services and support stateful applications. The App Engine standard environment runs applications in language-specific sandboxes and is not a general container management system. Cloud Functions is a serverless service for running code in response to events.",
+    "topic": "Containers"
+  },
+  {
+    "id": "ace-ch2-q3",
+    "question": "Why would an API developer want to use the Apigee API platform?",
+    "options": [
+      "To get the benefits of routing and rate-limiting",
+      "Authentication services",
+      "Version control of code",
+      "A and B",
+      "All of the above"
+    ],
+    "correct": 3,
+    "explanation": "Options A and B are both correct answers. The Apigee API platform provides policy-based rate-limiting and routing services to help accommodate spikes in traffic. It also provides OAuth 2.0 and SAML authentication. It does not provide version control; Cloud Source Repositories is the service used for version control.",
+    "topic": "API Management"
+  },
+  {
+    "id": "ace-ch2-q4",
+    "question": "You are deploying an API to the public Internet and are concerned that your service will be subject to DDoS attacks. Which Google Cloud service should you consider to protect your API?",
+    "options": [
+      "Cloud Armor",
+      "Cloud CDN",
+      "Cloud IAM",
+      "VPCs"
+    ],
+    "correct": 0,
+    "explanation": "Cloud Armor builds on Google Cloud's load balancing services to provide the ability to allow or restrict access based on IP address, deploy rules to counter cross-site scripting attacks, and provide countermeasures to SQL injection attacks. Cloud CDN is a content distribution service, not a security service. Identity and access management is a security service, but it is for authorization, not denial-of-service mitigation. Virtual private clouds are used to restrict network access to an organization's resources, but do not have features to mitigate denial-of-service attacks.",
+    "topic": "Security"
+  },
+  {
+    "id": "ace-ch2-q5",
+    "question": "You have an application that uses a Pub/Sub message queue to maintain a list of tasks that are to be processed by another application. The application that consumes messages from the Pub/Sub queue removes the message only after completing the task. It takes approximately 10 seconds to complete a task. It is not a problem if two or more VMs perform the same task. What is a cost-effective configuration for processing this workload?",
+    "options": [
+      "Use preemptible VMs",
+      "Use standard VMs",
+      "Use DataProc",
+      "Use Spanner"
+    ],
+    "correct": 0,
+    "explanation": "This is a good use case for preemptible VMs because they could reduce the cost of running the second application without the risk of losing work. Since tasks are deleted from the queue only after they are completed, if a preemptible VM is shut down before completing the task another VM can perform the task. Also, there is no harm in running a task more than once. DataProc is a managed Hadoop and Spark cluster and Spanner is a globally scalable relational database; neither are appropriate products for this task.",
+    "topic": "Compute Engine"
+  },
+  {
+    "id": "ace-ch2-q6",
+    "question": "Your department is deploying an application that has a database back end. You are concerned about the read load on the database server and want to have data available in memory to reduce the time to respond to queries and to reduce the load on the database server. Which Google Cloud service would you use to keep data in memory?",
+    "options": [
+      "Cloud SQL",
+      "Cloud Memorystore",
+      "Cloud Spanner",
+      "Cloud Firestore"
+    ],
+    "correct": 1,
+    "explanation": "Cloud Memorystore is the Google Cloud managed service for caching data in memory using either Redis or memcached. Cloud SQL is a relational database service and might be a good option for the back-end database. Cloud Spanner is a global relational database and is a good option when you need a globally scalable, relational database. Cloud Firestore is a document database suitable for product catalogs, user profiles, and other semi-structured data.",
+    "topic": "Caching"
+  },
+  {
+    "id": "ace-ch2-q7",
+    "question": "The Cloud SDK can be used to configure and manage resources in which of the following services?",
+    "options": [
+      "Compute Engine",
+      "Cloud Storage",
+      "Network firewalls",
+      "All of the above"
+    ],
+    "correct": 3,
+    "explanation": "All three of the services listed, Compute Engine, Cloud Storage, and network firewalls, can be managed and configured using Cloud SDK.",
+    "topic": "Cloud SDK"
+  },
+  {
+    "id": "ace-ch2-q8",
+    "question": "What server configuration is required to use Cloud Functions?",
+    "options": [
+      "VM configuration",
+      "Cluster configuration",
+      "Pub/Sub configuration",
+      "None"
+    ],
+    "correct": 3,
+    "explanation": "Cloud Functions is a serverless product, so no configuration is required.",
+    "topic": "Serverless"
+  },
+  {
+    "id": "ace-ch2-q9",
+    "question": "You have been assigned the task of consolidating log data generated by each instance of an application. Which management and observability tools would you use?",
+    "options": [
+      "Cloud Monitoring",
+      "Cloud Trace",
+      "Cloud Debugger",
+      "Cloud Logging"
+    ],
+    "correct": 3,
+    "explanation": "The Cloud Logging service is used to consolidate and manage logs generated by applications and servers.",
+    "topic": "Observability"
+  },
+  {
+    "id": "ace-ch2-q10",
+    "question": "Which specialized services are most likely to be used to build a data warehousing platform that requires complex extraction, transformation, and loading operations on batch data as well as processing streaming data?",
+    "options": [
+      "Apigee API platform",
+      "Data analytics",
+      "AI and machine learning",
+      "Cloud SDK"
+    ],
+    "correct": 1,
+    "explanation": "The data analytics set of specialized services includes products that help with extraction, transformation, and loading (ETL) and work with both batch and streaming data. The Apigee API platform is used for managing APIs and does not meet the needs described. AI and machine learning might be useful for analyzing data in the data warehouse, but the services in that set are not always helpful for ETL operations. Cloud SDK is used to control services but by itself is not directly able to perform the operations needed.",
+    "topic": "Data Analytics"
+  },
+  {
+    "id": "ace-ch2-q11",
+    "question": "Your company has deployed 100,000 Internet of Things (IoT) sensors to collect data on the state of equipment in several factories. Each sensor will collect and send data to a data store every 5 seconds. Sensors will run continuously. Daily reports will produce data on the maximum, minimum, and average values for each metric collected on each sensor. There is no need to support transactions in this application. Which database product would you recommend?",
+    "options": [
+      "Cloud Spanner",
+      "Cloud Bigtable",
+      "Cloud SQL MySQL",
+      "Cloud SQL PostgreSQL"
+    ],
+    "correct": 1,
+    "explanation": "Bigtable is designed to accept billions of rows of data. Spanner is a relational database and supports transactions, but they are not needed. Cloud SQL MySQL and Cloud SQL PostgreSQL would be difficult to scale to this level of read and write performance.",
+    "topic": "Databases"
+  },
+  {
+    "id": "ace-ch2-q12",
+    "question": "You are the lead developer on a medical application that uses patients' smartphones to capture biometric data. The app is required to collect data and store it on the smartphone when data cannot be reliably transmitted to the back-end application. You want to minimize the amount of development you have to do to keep data synchronized between smartphones and back-end data stores. Which data store option should you recommend?",
+    "options": [
+      "Cloud Firestore",
+      "Cloud Spanner",
+      "Cloud CDN",
+      "Cloud SQL"
+    ],
+    "correct": 0,
+    "explanation": "Cloud Firestore is a database service that can synchronize data between mobile devices and centralized storage. Spanner is a global relational database for large-scale applications that require transaction support in highly scaled databases. Cloud CDN is a distributed storage system for reducing latency when delivering static content to web application users. Cloud SQL could be used but would require more custom development to synchronize data between mobile devices and the centralized data store.",
+    "topic": "Databases"
+  },
+  {
+    "id": "ace-ch2-q13",
+    "question": "A software engineer comes to you for a recommendation. They have implemented a machine learning algorithm to identify cancerous cells in medical images. The algorithm is computationally intensive, makes many floating-point calculations, requires immediate access to large amounts of data, and cannot be easily distributed over multiple servers. What kind of Compute Engine configuration would you recommend?",
+    "options": [
+      "High memory, high CPU",
+      "High memory, high CPU, GPU",
+      "Mid-level memory, high CPU",
+      "High CPU, GPU"
+    ],
+    "correct": 1,
+    "explanation": "A computationally intensive application obviously requires high CPUs, but the fact that there are many floating-point calculations indicates that a GPU should be used. You might consider running this in a cluster, but the work is not easily distributed over multiple servers, so you will need to have a single server capable of handling the load. Immediate access to large amounts of data indicates that a high-memory machine should be recommended.",
+    "topic": "Compute Engine"
+  },
+  {
+    "id": "ace-ch2-q14",
+    "question": "You are tasked with mapping the authentication and authorization policies of your on-premises applications to Google Cloud's authentication and authorization mechanisms. The Google Cloud documentation states that an identity must be authenticated in order to grant permissions to that identity. What does the term identity refer to?",
+    "options": [
+      "VM ID",
+      "User",
+      "Role",
+      "Set of privileges"
+    ],
+    "correct": 1,
+    "explanation": "Identities are abstractions of users. They can also represent characteristics of processes that run on behalf of a human user or a VM in the Google Cloud; these are known as service accounts. Identities are not related to VM IDs. Roles are collections of privileges that can be granted to identities. Option D is synonymous with option C.",
+    "topic": "IAM"
+  },
+  {
+    "id": "ace-ch2-q15",
+    "question": "A client is developing an application that will need to analyze large volumes of text information. The client is not expert in text mining or working with language. What Google Cloud service would you recommend they use?",
+    "options": [
+      "Vertex AI",
+      "Recommendation AI",
+      "Natural Language",
+      "Text-to-Speech"
+    ],
+    "correct": 2,
+    "explanation": "Natural Language services provides functionality for analyzing text. Vertex AI is a unified platform for building machine learning models, but since the client is not an expert in machine learning, a specialized service such as Natural Language is a better option. Recommendation AI is used to make product recommendations to customers. Text-to-Speech is a service for converting natural language text to human-sounding speech.",
+    "topic": "AI and Machine Learning"
+  },
+  {
+    "id": "ace-ch2-q16",
+    "question": "Data scientists in your company want to use a machine learning library available only in Apache Spark. They want to minimize the amount of administration and DevOps work. How would you recommend they proceed?",
+    "options": [
+      "Use Cloud Spark.",
+      "Use Cloud Dataproc.",
+      "Use BigQuery.",
+      "Install Apache Spark on a cluster of VMs."
+    ],
+    "correct": 1,
+    "explanation": "Both options B and D would meet the need of running Spark, which would give the data scientists access to the machine library they need. However, option D requires that they manage and monitor the cluster of servers, which would require more DevOps and administration work than if they used the Dataproc service. Option C, BigQuery, is a scalable database, not a platform for running Spark. Cloud Spark is a fictitious product and does not exist in Google Cloud.",
+    "topic": "Data Analytics"
+  },
+  {
+    "id": "ace-ch2-q17",
+    "question": "Database designers at your company are debating the best way to move a database to Google Cloud. The database supports an application with a global user base. Users expect support for transactions and the ability to query data using commonly used query tools. The database designers decide that any database service they choose will need to support ANSI SQL 2011 and global transactions. Which database service would you recommend?",
+    "options": [
+      "Cloud SQL",
+      "Cloud Spanner",
+      "Cloud Firestore",
+      "Cloud Bigtable"
+    ],
+    "correct": 1,
+    "explanation": "Spanner supports ANSI SQL 2011 and global transactions. Cloud SQL supports standard SQL but does not have global transactions. Firestore and Bigtable are NoSQL databases.",
+    "topic": "Databases"
+  },
+  {
+    "id": "ace-ch2-q18",
+    "question": "Which specialized service supports both batch and stream processing workflows?",
+    "options": [
+      "Cloud Dataflow",
+      "BigQuery",
+      "Cloud Firestore",
+      "AutoML"
+    ],
+    "correct": 0,
+    "explanation": "Dataflow is designed to execute workflows in both batch and streaming modes, which makes option A correct. BigQuery is a data warehouse service. Firestore is a document database. AutoML is a machine learning service.",
+    "topic": "Data Analytics"
+  },
+  {
+    "id": "ace-ch2-q19",
+    "question": "You have a Python application you'd like to run in a scalable environment with the least amount of management overhead. Which Google Cloud product would you select?",
+    "options": [
+      "App Engine flexible environment",
+      "Cloud Engine",
+      "App Engine standard environment",
+      "Kubernetes Engine"
+    ],
+    "correct": 2,
+    "explanation": "App Engine standard environment provides a serverless Python sandbox that scales automatically. App Engine flexible environment runs containers and requires more configuration. Cloud Engine and Kubernetes Engine both require significant management and monitoring.",
+    "topic": "Serverless"
+  },
+  {
+    "id": "ace-ch2-q20",
+    "question": "A product manager at your company reports that customers are complaining about the reliability of one of your applications. The application is crashing periodically, but developers have not found a common pattern that triggers the crashes. They are concerned that they do not have good insight into the behavior of the application and want to perform a detailed review of all crash data. Which observability tool would you use to view consolidated crash information?",
+    "options": [
+      "Cloud DataProc",
+      "Cloud Monitoring",
+      "Cloud Logging",
+      "Error Reporting"
+    ],
+    "correct": 3,
+    "explanation": "Error Reporting consolidates crash information. Cloud Monitoring collects metrics on application and server performance. Logging is a log management service. Cloud Dataproc is not an observability tool but is a managed Hadoop and Spark service.",
+    "topic": "Observability"
+  }
+]
