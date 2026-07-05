@@ -87,6 +87,10 @@ func main() {
 		r.Delete("/attempts/{id}", handlers.DeleteAttempt)
 		r.Post("/attempts/{id}/responses", handlers.SubmitResponse)
 		r.Patch("/attempts/{id}/complete", handlers.CompleteAttempt)
+
+		// Flagged questions (attempt-scoped)
+		r.Post("/attempts/{aid}/flagged-questions", handlers.CreateFlag)
+		r.Delete("/attempts/{aid}/flagged-questions/{qid}", handlers.DeleteFlag)
 	})
 
 	fmt.Printf("Quiz API listening on :%s\n", port)

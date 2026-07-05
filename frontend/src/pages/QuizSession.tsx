@@ -2,11 +2,11 @@ import { useState, useEffect } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '../api/client'
-import type { Question, Response } from '../api/client'
+import type { Question, Response, AttemptDetail } from '../api/client'
 import { ProgressBar } from '../components/ProgressBar'
 import { ChoiceCard } from '../components/ChoiceCard'
 import { useSwipe } from '../hooks/useSwipe'
-import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Flag } from 'lucide-react'
 
 export function QuizSession() {
   const { id } = useParams<{ id: string }>()
@@ -38,6 +38,28 @@ export function QuizSession() {
     },
   })
 
+  const toggleFlagMut = useMutation({
+    mutationFn: async ({ questionId, flagged }: { questionId: number; flagged: boolean }) => {
+      if (flagged) await api.unflagQuestion(attemptId, questionId)
+      else await api.flagQuestion(attemptId, questionId)
+    },
+    onMutate: async ({ questionId, flagged }) => {
+      await qc.cancelQueries({ queryKey: ['attempt', attemptId] })
+      const prev = qc.getQueryData<AttemptDetail>(['attempt', attemptId])
+      if (prev) {
+        const nextFlagged = flagged
+          ? prev.flagged.filter(f => f.question_id !== questionId)
+          : [...prev.flagged, { id: -1, attempt_id: attemptId, question_id: questionId, note: '', created_at: new Date().toISOString() }]
+        qc.setQueryData<AttemptDetail>(['attempt', attemptId], { ...prev, flagged: nextFlagged })
+      }
+      return { prev }
+    },
+    onError: (_e, _v, ctx) => {
+      if (ctx?.prev) qc.setQueryData(['attempt', attemptId], ctx.prev)
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: ['attempt', attemptId] }),
+  })
+
   const completeMut = useMutation({
     mutationFn: () => api.completeAttempt(attemptId),
     onSuccess: (result) => {
@@ -50,9 +72,12 @@ export function QuizSession() {
   const responses = data?.responses ?? []
   const responseMap = new Map<number, Response>(responses.map(r => [r.question_id, r]))
 
+  const flaggedSet = new Set((data?.flagged ?? []).map(f => f.question_id))
+
   const currentQ: Question | undefined = questions[currentIdx]
   const currentResponse = responseMap.get(currentQ?.id)
   const isAnswered = !!currentResponse
+  const isFlagged = currentQ ? flaggedSet.has(currentQ.id) : false
 
   const answeredCount = responses.length
   const wrong = responses.filter(r => !r.is_correct).length
@@ -94,10 +119,23 @@ export function QuizSession() {
       <ProgressBar current={answeredCount} total={questions.length} wrong={wrong} correct={correct} />
 
       <div className="flex-1 overflow-y-auto p-4" {...swipeHandlers}>
-        <p className="text-gray-800 dark:text-gray-200 text-base leading-relaxed mb-5">
-          <span className="font-semibold text-gray-400 dark:text-gray-500 mr-2">{currentIdx + 1}.</span>
-          {currentQ.content}
-        </p>
+        <div className="flex items-start justify-between gap-2 mb-5">
+          <p className="text-gray-800 dark:text-gray-200 text-base leading-relaxed flex-1">
+            <span className="font-semibold text-gray-400 dark:text-gray-500 mr-2">{currentIdx + 1}.</span>
+            {currentQ.content}
+          </p>
+          <button
+            onClick={() => toggleFlagMut.mutate({ questionId: currentQ.id, flagged: isFlagged })}
+            aria-label={isFlagged ? 'Unflag question' : 'Flag question for review'}
+            className={`p-2 rounded-lg flex-shrink-0 transition-colors ${
+              isFlagged
+                ? 'text-amber-500 hover:text-amber-600'
+                : 'text-gray-300 dark:text-gray-600 hover:text-gray-500 dark:hover:text-gray-400'
+            }`}
+          >
+            <Flag size={18} fill={isFlagged ? 'currentColor' : 'none'} />
+          </button>
+        </div>
 
         <div className="space-y-2.5">
           {currentQ.choices.map(choice => {

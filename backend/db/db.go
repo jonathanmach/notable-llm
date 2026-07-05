@@ -37,6 +37,7 @@ func Init(dsn string) {
 		&models.AttemptQ{},
 		&models.Attempt{},
 		&models.Response{},
+		&models.FlaggedQuestion{},
 	); err != nil {
 		log.Fatalf("migration failed: %v", err)
 	}

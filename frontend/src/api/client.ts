@@ -31,6 +31,8 @@ export const api = {
     if (p.datasource) qs.set('datasource', String(p.datasource))
     if (p.topic) qs.set('topic', p.topic)
     if (p.wrongOnly) qs.set('wrong_only', 'true')
+    if (p.flaggedOnly) qs.set('flagged_only', 'true')
+    if (p.folder) qs.set('folder', String(p.folder))
     if (p.limit) qs.set('limit', String(p.limit))
     return req<Question[]>('GET', `/questions?${qs}`)
   },
@@ -65,6 +67,12 @@ export const api = {
     req<ResponseResult>('POST', `/attempts/${attemptId}/responses`, b),
   completeAttempt: (attemptId: number) =>
     req<AttemptDetail>('PATCH', `/attempts/${attemptId}/complete`, {}),
+
+  // Flagged questions
+  flagQuestion: (attemptId: number, questionId: number) =>
+    req<FlaggedQuestion>('POST', `/attempts/${attemptId}/flagged-questions`, { question_id: questionId }),
+  unflagQuestion: (attemptId: number, questionId: number) =>
+    req<void>('DELETE', `/attempts/${attemptId}/flagged-questions/${questionId}`),
 }
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -88,7 +96,11 @@ export interface Question {
 }
 
 export interface QuestionParams {
-  datasource?: number; topic?: string; wrongOnly?: boolean; limit?: number
+  datasource?: number; topic?: string; wrongOnly?: boolean; flaggedOnly?: boolean; folder?: number; limit?: number
+}
+
+export interface FlaggedQuestion {
+  id: number; attempt_id: number; question_id: number; note: string; created_at: string
 }
 
 export interface Folder {
@@ -114,6 +126,7 @@ export interface EphemeralBody {
   datasource?: number
   topic?: string
   wrong_only?: boolean
+  flagged_only?: boolean
 }
 
 export interface Attempt {
@@ -126,7 +139,7 @@ export interface ActiveAttempt extends Attempt {
 }
 
 export interface AttemptDetail {
-  attempt: Attempt; questions: Question[]; responses: Response[]
+  attempt: Attempt; questions: Question[]; responses: Response[]; flagged: FlaggedQuestion[]
 }
 
 export interface Response {

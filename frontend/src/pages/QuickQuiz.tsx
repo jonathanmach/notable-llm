@@ -17,6 +17,7 @@ export function QuickQuiz() {
       datasource: cfg.datasource,
       topic: cfg.topic,
       wrong_only: cfg.wrong_only,
+      flagged_only: cfg.flagged_only,
     }),
     onSuccess: (attempt) => nav(`/attempts/${attempt.id}`),
   })

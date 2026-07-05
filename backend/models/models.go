@@ -76,6 +76,14 @@ type AttemptQ struct {
 	Position   int  `json:"position"`
 }
 
+type FlaggedQuestion struct {
+	ID         uint      `gorm:"primaryKey" json:"id"`
+	AttemptID  uint      `gorm:"uniqueIndex:idx_flag_attempt_question,priority:1" json:"attempt_id"`
+	QuestionID uint      `gorm:"uniqueIndex:idx_flag_attempt_question,priority:2;index" json:"question_id"`
+	Note       string    `json:"note"`
+	CreatedAt  time.Time `json:"created_at"`
+}
+
 type Response struct {
 	ID         uint      `gorm:"primaryKey" json:"id"`
 	AttemptID  uint      `json:"attempt_id"`
