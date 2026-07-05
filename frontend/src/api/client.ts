@@ -1,7 +1,22 @@
-const BASE = '/api'
+const SERVER_URL_KEY = 'quiz_server_url'
+
+export function getServerUrl(): string {
+  return localStorage.getItem(SERVER_URL_KEY) ?? ''
+}
+
+export function setServerUrl(url: string): void {
+  const trimmed = url.trim().replace(/\/+$/, '')
+  if (trimmed) localStorage.setItem(SERVER_URL_KEY, trimmed)
+  else localStorage.removeItem(SERVER_URL_KEY)
+}
+
+function base(): string {
+  const server = getServerUrl()
+  return server ? `${server}/api` : '/api'
+}
 
 async function req<T>(method: string, path: string, body?: unknown): Promise<T> {
-  const res = await fetch(BASE + path, {
+  const res = await fetch(base() + path, {
     method,
     headers: body !== undefined ? { 'Content-Type': 'application/json' } : undefined,
     body: body !== undefined ? JSON.stringify(body) : undefined,
@@ -31,6 +46,8 @@ export const api = {
     if (p.datasource) qs.set('datasource', String(p.datasource))
     if (p.topic) qs.set('topic', p.topic)
     if (p.wrongOnly) qs.set('wrong_only', 'true')
+    if (p.flaggedOnly) qs.set('flagged_only', 'true')
+    if (p.folder) qs.set('folder', String(p.folder))
     if (p.limit) qs.set('limit', String(p.limit))
     return req<Question[]>('GET', `/questions?${qs}`)
   },
@@ -65,6 +82,12 @@ export const api = {
     req<ResponseResult>('POST', `/attempts/${attemptId}/responses`, b),
   completeAttempt: (attemptId: number) =>
     req<AttemptDetail>('PATCH', `/attempts/${attemptId}/complete`, {}),
+
+  // Flagged questions
+  flagQuestion: (attemptId: number, questionId: number) =>
+    req<FlaggedQuestion>('POST', `/attempts/${attemptId}/flagged-questions`, { question_id: questionId }),
+  unflagQuestion: (attemptId: number, questionId: number) =>
+    req<void>('DELETE', `/attempts/${attemptId}/flagged-questions/${questionId}`),
 }
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -88,7 +111,11 @@ export interface Question {
 }
 
 export interface QuestionParams {
-  datasource?: number; topic?: string; wrongOnly?: boolean; limit?: number
+  datasource?: number; topic?: string; wrongOnly?: boolean; flaggedOnly?: boolean; folder?: number; limit?: number
+}
+
+export interface FlaggedQuestion {
+  id: number; attempt_id: number; question_id: number; note: string; created_at: string
 }
 
 export interface Folder {
@@ -114,6 +141,7 @@ export interface EphemeralBody {
   datasource?: number
   topic?: string
   wrong_only?: boolean
+  flagged_only?: boolean
 }
 
 export interface Attempt {
@@ -126,7 +154,7 @@ export interface ActiveAttempt extends Attempt {
 }
 
 export interface AttemptDetail {
-  attempt: Attempt; questions: Question[]; responses: Response[]
+  attempt: Attempt; questions: Question[]; responses: Response[]; flagged: FlaggedQuestion[]
 }
 
 export interface Response {
