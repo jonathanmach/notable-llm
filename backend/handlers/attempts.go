@@ -14,9 +14,10 @@ import (
 
 // AttemptDetail is the full payload returned when loading an attempt.
 type AttemptDetail struct {
-	Attempt   models.Attempt    `json:"attempt"`
-	Questions []models.Question `json:"questions"`
-	Responses []models.Response `json:"responses"`
+	Attempt   models.Attempt           `json:"attempt"`
+	Questions []models.Question        `json:"questions"`
+	Responses []models.Response        `json:"responses"`
+	Flagged   []models.FlaggedQuestion `json:"flagged"`
 }
 
 func buildAttemptDetail(attemptID uint) (*AttemptDetail, error) {
@@ -52,7 +53,10 @@ func buildAttemptDetail(attemptID uint) (*AttemptDetail, error) {
 	var responses []models.Response
 	db.DB.Where("attempt_id = ?", attemptID).Find(&responses)
 
-	return &AttemptDetail{Attempt: attempt, Questions: questions, Responses: responses}, nil
+	var flagged []models.FlaggedQuestion
+	db.DB.Where("attempt_id = ?", attemptID).Find(&flagged)
+
+	return &AttemptDetail{Attempt: attempt, Questions: questions, Responses: responses, Flagged: flagged}, nil
 }
 
 func createAttempt(folderID uint, quizID *uint, mode string, qids []uint) (*models.Attempt, error) {
@@ -152,6 +156,7 @@ func StartEphemeralAttempt(w http.ResponseWriter, r *http.Request) {
 		Datasource  *uint  `json:"datasource"`
 		Topic       string `json:"topic"`
 		WrongOnly   bool   `json:"wrong_only"`
+		FlaggedOnly bool   `json:"flagged_only"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		http.Error(w, "bad request", http.StatusBadRequest)
@@ -160,7 +165,7 @@ func StartEphemeralAttempt(w http.ResponseWriter, r *http.Request) {
 
 	qids := body.QuestionIDs
 	if len(qids) == 0 {
-		qids = selectRandomQuestions(uint(folderID), body.Count, body.Datasource, body.Topic, body.WrongOnly)
+		qids = selectRandomQuestions(uint(folderID), body.Count, body.Datasource, body.Topic, body.WrongOnly, body.FlaggedOnly)
 	}
 	if len(qids) == 0 {
 		http.Error(w, "no questions available", http.StatusBadRequest)
@@ -178,7 +183,7 @@ func StartEphemeralAttempt(w http.ResponseWriter, r *http.Request) {
 // selectRandomQuestions returns up to `count` question IDs for a folder, with
 // questions without recorded answers ordered before previously answered
 // questions and random ordering within each group.
-func selectRandomQuestions(folderID uint, count int, datasource *uint, topic string, wrongOnly bool) []uint {
+func selectRandomQuestions(folderID uint, count int, datasource *uint, topic string, wrongOnly bool, flaggedOnly bool) []uint {
 	if count <= 0 {
 		count = 10
 	}
@@ -195,6 +200,13 @@ func selectRandomQuestions(folderID uint, count int, datasource *uint, topic str
 		q = q.Where(`questions.id IN (
 			SELECT DISTINCT r.question_id FROM responses r WHERE r.is_correct = 0
 		)`)
+	}
+	if flaggedOnly {
+		q = q.Where(`questions.id IN (
+			SELECT DISTINCT fq.question_id FROM flagged_questions fq
+			JOIN attempts a ON a.id = fq.attempt_id
+			WHERE a.folder_id = ?
+		)`, folderID)
 	}
 	// Unanswered (NOT IN responses -> 0) sorts before answered (1); RANDOM()
 	// shuffles within each group so the same unseen set isn't always first.
@@ -252,6 +264,7 @@ func DeleteAttempt(w http.ResponseWriter, r *http.Request) {
 	attemptID, _ := strconv.Atoi(chi.URLParam(r, "id"))
 	db.DB.Where("attempt_id = ?", attemptID).Delete(&models.Response{})
 	db.DB.Where("attempt_id = ?", attemptID).Delete(&models.AttemptQ{})
+	db.DB.Where("attempt_id = ?", attemptID).Delete(&models.FlaggedQuestion{})
 	db.DB.Delete(&models.Attempt{}, attemptID)
 	w.WriteHeader(http.StatusNoContent)
 }

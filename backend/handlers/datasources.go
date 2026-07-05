@@ -39,6 +39,11 @@ func ImportDataSource(w http.ResponseWriter, r *http.Request) {
 
 func DeleteDataSource(w http.ResponseWriter, r *http.Request) {
 	id, _ := strconv.Atoi(chi.URLParam(r, "id"))
+	var qIDs []uint
+	db.DB.Model(&models.Question{}).Where("data_source_id = ?", id).Pluck("id", &qIDs)
+	if len(qIDs) > 0 {
+		db.DB.Where("question_id IN ?", qIDs).Delete(&models.FlaggedQuestion{})
+	}
 	db.DB.Where("data_source_id = ?", id).Delete(&models.Choice{})
 	db.DB.Where("data_source_id = ?", id).Delete(&models.Question{})
 	db.DB.Delete(&models.DataSource{}, id)
@@ -50,11 +55,16 @@ func ListQuestions(w http.ResponseWriter, r *http.Request) {
 	datasource := q.Get("datasource")
 	topic := q.Get("topic")
 	wrongOnly := q.Get("wrong_only") == "true"
+	flaggedOnly := q.Get("flagged_only") == "true"
+	folder := q.Get("folder")
 	limit, _ := strconv.Atoi(q.Get("limit"))
 
 	tx := db.DB.Preload("Choices")
 	if datasource != "" {
 		tx = tx.Where("data_source_id = ?", datasource)
+	}
+	if folder != "" {
+		tx = tx.Where(`data_source_id IN (SELECT id FROM data_sources WHERE folder_id = ?)`, folder)
 	}
 	if topic != "" {
 		tx = tx.Where("topic = ?", topic)
@@ -65,6 +75,17 @@ func ListQuestions(w http.ResponseWriter, r *http.Request) {
 		) AND id NOT IN (
 			SELECT question_id FROM responses WHERE is_correct = 1
 		)`)
+	}
+	if flaggedOnly {
+		if folder != "" {
+			tx = tx.Where(`id IN (
+				SELECT DISTINCT fq.question_id FROM flagged_questions fq
+				JOIN attempts a ON a.id = fq.attempt_id
+				WHERE a.folder_id = ?
+			)`, folder)
+		} else {
+			tx = tx.Where(`id IN (SELECT DISTINCT question_id FROM flagged_questions)`)
+		}
 	}
 	if limit > 0 {
 		tx = tx.Order("RANDOM()").Limit(limit)

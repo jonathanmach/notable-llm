@@ -69,6 +69,7 @@ func DeleteFolder(w http.ResponseWriter, r *http.Request) {
 	if len(attemptIDs) > 0 {
 		db.DB.Where("attempt_id IN ?", attemptIDs).Delete(&models.Response{})
 		db.DB.Where("attempt_id IN ?", attemptIDs).Delete(&models.AttemptQ{})
+		db.DB.Where("attempt_id IN ?", attemptIDs).Delete(&models.FlaggedQuestion{})
 		db.DB.Where("id IN ?", attemptIDs).Delete(&models.Attempt{})
 	}
 

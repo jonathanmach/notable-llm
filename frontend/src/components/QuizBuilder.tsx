@@ -24,6 +24,7 @@ export interface QuizConfig {
   datasource?: number
   topic?: string
   wrong_only?: boolean
+  flagged_only?: boolean
 }
 
 interface Props {
@@ -49,6 +50,7 @@ export function QuizBuilder({
   const [datasource, setDatasource] = useState<number | ''>('')
   const [topic, setTopic] = useState('')
   const [wrongOnly, setWrongOnly] = useState(initialWrongOnly)
+  const [flaggedOnly, setFlaggedOnly] = useState(false)
   const [randomCount, setRandomCount] = useState<number | ''>(randomize ? 10 : '')
   const [selected, setSelected] = useState<Set<number>>(new Set())
   const [search, setSearch] = useState('')
@@ -56,12 +58,12 @@ export function QuizBuilder({
   const { data: sources = [] } = useQuery({ queryKey: ['datasources', folderId], queryFn: () => api.getDataSources(folderId) })
   const { data: topics = [] } = useQuery({ queryKey: ['topics', datasource], queryFn: () => api.getTopics(datasource || undefined) })
   const { data: questions = [], isFetching } = useQuery({
-    queryKey: ['questions', datasource, topic, wrongOnly],
-    queryFn: () => api.getQuestions({ datasource: datasource || undefined, topic: topic || undefined, wrongOnly }),
+    queryKey: ['questions', folderId, datasource, topic, wrongOnly, flaggedOnly],
+    queryFn: () => api.getQuestions({ folder: folderId, datasource: datasource || undefined, topic: topic || undefined, wrongOnly, flaggedOnly }),
     enabled: !randomize,
   })
 
-  useEffect(() => { setSelected(new Set()) }, [datasource, topic, wrongOnly])
+  useEffect(() => { setSelected(new Set()) }, [datasource, topic, wrongOnly, flaggedOnly])
 
   const filtered = randomize ? [] : questions.filter(q => !search || q.content.toLowerCase().includes(search.toLowerCase()))
 
@@ -88,6 +90,7 @@ export function QuizBuilder({
     datasource: datasource || undefined,
     topic: topic || undefined,
     wrong_only: wrongOnly,
+    flagged_only: flaggedOnly,
   })
 
   return (
@@ -136,9 +139,14 @@ export function QuizBuilder({
         </div>
       </div>
 
-      <label className="flex items-center gap-2 mb-4 cursor-pointer">
+      <label className="flex items-center gap-2 mb-2 cursor-pointer">
         <input type="checkbox" checked={wrongOnly} onChange={e => setWrongOnly(e.target.checked)} className="rounded" />
         <span className="text-sm text-gray-700 dark:text-gray-300">Only previously wrong questions</span>
+      </label>
+
+      <label className="flex items-center gap-2 mb-4 cursor-pointer">
+        <input type="checkbox" checked={flaggedOnly} onChange={e => setFlaggedOnly(e.target.checked)} className="rounded" />
+        <span className="text-sm text-gray-700 dark:text-gray-300">Only flagged questions</span>
       </label>
 
       {randomize ? (
