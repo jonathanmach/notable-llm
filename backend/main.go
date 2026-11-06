@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"log"
+	"mime"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -38,12 +39,21 @@ func main() {
 	// Serve embedded frontend if static dir exists (Docker production build)
 	staticDir := filepath.Join(filepath.Dir(os.Args[0]), "static")
 	if info, err := os.Stat(staticDir); err == nil && info.IsDir() {
+		// Alpine ships no MIME table entry for the PWA manifest.
+		_ = mime.AddExtensionType(".webmanifest", "application/manifest+json")
 		fs := http.FileServer(http.Dir(staticDir))
 		r.Get("/*", func(w http.ResponseWriter, r *http.Request) {
 			path := filepath.Join(staticDir, r.URL.Path)
 			if _, err := os.Stat(path); os.IsNotExist(err) {
+				w.Header().Set("Cache-Control", "no-cache")
 				http.ServeFile(w, r, filepath.Join(staticDir, "index.html"))
 				return
+			}
+			// The app shell must revalidate so installed PWAs pick up new deploys;
+			// hashed assets under /assets can be cached normally.
+			switch filepath.Base(r.URL.Path) {
+			case "sw.js", "registerSW.js", "index.html", "manifest.webmanifest", "/":
+				w.Header().Set("Cache-Control", "no-cache")
 			}
 			fs.ServeHTTP(w, r)
 		})
