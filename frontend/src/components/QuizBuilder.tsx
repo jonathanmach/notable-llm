@@ -1,9 +1,9 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo, type ReactElement } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { api } from '../api/client'
-import type { Question } from '../api/client'
-import { ArrowLeft, Search, Shuffle } from 'lucide-react'
+import type { Question, DataSource, DataSourceFolder } from '../api/client'
+import { ArrowLeft, Search, Shuffle, ChevronDown, ChevronRight, Folder as FolderIcon, FolderOpen, FileJson } from 'lucide-react'
 
 const MODES = [
   { value: 'practice', label: 'Practice', desc: 'Instant feedback after each answer' },
@@ -21,10 +21,12 @@ export interface QuizConfig {
   mode: string
   question_ids: number[]
   count?: number
-  datasource?: number
+  datasources?: number[]
+  datasource_folders?: number[]
   topic?: string
   wrong_only?: boolean
   flagged_only?: boolean
+  filter_combinator?: 'and' | 'or'
 }
 
 interface Props {
@@ -39,6 +41,52 @@ interface Props {
   randomize?: boolean
 }
 
+interface TreeGroup {
+  folder: DataSourceFolder
+  children: TreeGroup[]
+  leaves: DataSource[]
+  depth: number
+}
+
+function buildTree(folders: DataSourceFolder[], sources: DataSource[]) {
+  const foldersByParent = new Map<number | null, DataSourceFolder[]>()
+  for (const f of folders) {
+    const key = f.parent_id ?? null
+    const arr = foldersByParent.get(key) ?? []
+    arr.push(f)
+    foldersByParent.set(key, arr)
+  }
+  const sourcesByFolder = new Map<number | null, DataSource[]>()
+  for (const s of sources) {
+    const key = s.data_source_folder_id ?? null
+    const arr = sourcesByFolder.get(key) ?? []
+    arr.push(s)
+    sourcesByFolder.set(key, arr)
+  }
+  const build = (parentId: number | null, depth: number): TreeGroup[] => {
+    const kids = foldersByParent.get(parentId) ?? []
+    return kids.map(folder => ({
+      folder,
+      depth,
+      leaves: sourcesByFolder.get(folder.id) ?? [],
+      children: build(folder.id, depth + 1),
+    }))
+  }
+  return { groups: build(null, 0), leaves: sourcesByFolder.get(null) ?? [] }
+}
+
+function collectDescendantLeafIds(g: TreeGroup): number[] {
+  const out: number[] = g.leaves.map(l => l.id)
+  for (const c of g.children) out.push(...collectDescendantLeafIds(c))
+  return out
+}
+
+function collectDescendantFolderIds(g: TreeGroup): number[] {
+  const out: number[] = [g.folder.id]
+  for (const c of g.children) out.push(...collectDescendantFolderIds(c))
+  return out
+}
+
 export function QuizBuilder({
   folderId, title, submitLabel, pendingLabel, showName = false,
   initialWrongOnly = false, onSubmit, isPending, randomize = false,
@@ -47,23 +95,62 @@ export function QuizBuilder({
 
   const [name, setName] = useState('')
   const [mode, setMode] = useState('practice')
-  const [datasource, setDatasource] = useState<number | ''>('')
+  const [selectedFolders, setSelectedFolders] = useState<Set<number>>(new Set())
+  const [selectedLeaves, setSelectedLeaves] = useState<Set<number>>(new Set())
+  const [expanded, setExpanded] = useState<Set<number>>(new Set())
   const [topic, setTopic] = useState('')
   const [wrongOnly, setWrongOnly] = useState(initialWrongOnly)
   const [flaggedOnly, setFlaggedOnly] = useState(false)
+  const [filterCombinator, setFilterCombinator] = useState<'and' | 'or'>('and')
   const [randomCount, setRandomCount] = useState<number | ''>(randomize ? 10 : '')
   const [selected, setSelected] = useState<Set<number>>(new Set())
   const [search, setSearch] = useState('')
 
   const { data: sources = [] } = useQuery({ queryKey: ['datasources', folderId], queryFn: () => api.getDataSources(folderId) })
-  const { data: topics = [] } = useQuery({ queryKey: ['topics', datasource], queryFn: () => api.getTopics(datasource || undefined) })
+  const { data: folderRows = [] } = useQuery({ queryKey: ['datasource-folders', folderId], queryFn: () => api.getDataSourceFolders(folderId) })
+  const tree = useMemo(() => buildTree(folderRows, sources), [folderRows, sources])
+
+  // Compute effective leaf ids from selection state.
+  const effectiveLeafIds = useMemo(() => {
+    const set = new Set<number>(selectedLeaves)
+    const walk = (g: TreeGroup) => {
+      if (selectedFolders.has(g.folder.id)) {
+        for (const id of collectDescendantLeafIds(g)) set.add(id)
+      } else {
+        for (const c of g.children) walk(c)
+      }
+    }
+    for (const g of tree.groups) walk(g)
+    return [...set]
+  }, [selectedFolders, selectedLeaves, tree])
+
+  const folderIdsForApi = useMemo(() => [...selectedFolders].sort((a, b) => a - b), [selectedFolders])
+  const leafIdsOnlyForApi = useMemo(() => [...selectedLeaves].sort((a, b) => a - b), [selectedLeaves])
+  const dsKey = leafIdsOnlyForApi.join(',') + '|' + folderIdsForApi.join(',')
+
+  const anyFilter = folderIdsForApi.length + leafIdsOnlyForApi.length > 0
+  const { data: topics = [] } = useQuery({
+    queryKey: ['topics', dsKey],
+    queryFn: () => api.getTopics(
+      leafIdsOnlyForApi.length ? leafIdsOnlyForApi : undefined,
+      folderIdsForApi.length ? folderIdsForApi : undefined,
+    ),
+  })
   const { data: questions = [], isFetching } = useQuery({
-    queryKey: ['questions', folderId, datasource, topic, wrongOnly, flaggedOnly],
-    queryFn: () => api.getQuestions({ folder: folderId, datasource: datasource || undefined, topic: topic || undefined, wrongOnly, flaggedOnly }),
+    queryKey: ['questions', folderId, dsKey, topic, wrongOnly, flaggedOnly, filterCombinator],
+    queryFn: () => api.getQuestions({
+      folder: anyFilter ? undefined : folderId,
+      datasources: leafIdsOnlyForApi.length ? leafIdsOnlyForApi : undefined,
+      datasourceFolders: folderIdsForApi.length ? folderIdsForApi : undefined,
+      topic: topic || undefined,
+      wrongOnly,
+      flaggedOnly,
+      filterCombinator: (wrongOnly && flaggedOnly) ? filterCombinator : undefined,
+    }),
     enabled: !randomize,
   })
 
-  useEffect(() => { setSelected(new Set()) }, [datasource, topic, wrongOnly, flaggedOnly])
+  useEffect(() => { setSelected(new Set()) }, [dsKey, topic, wrongOnly, flaggedOnly, filterCombinator])
 
   const filtered = randomize ? [] : questions.filter(q => !search || q.content.toLowerCase().includes(search.toLowerCase()))
 
@@ -78,6 +165,125 @@ export function QuizBuilder({
     setSelected(s => { const next = new Set(s); next.has(q.id) ? next.delete(q.id) : next.add(q.id); return next })
   }
 
+  // Tri-state helpers for the source tree.
+  const folderState = (g: TreeGroup): 'checked' | 'unchecked' | 'indeterminate' => {
+    if (selectedFolders.has(g.folder.id)) return 'checked'
+    const leaves = collectDescendantLeafIds(g)
+    if (leaves.length === 0 && g.children.length === 0) return 'unchecked'
+    let any = false
+    let all = true
+    for (const id of leaves) {
+      if (selectedLeaves.has(id)) any = true
+      else all = false
+    }
+    // Check descendant folders selected
+    for (const c of g.children) {
+      const st = folderState(c)
+      if (st !== 'unchecked') any = true
+      if (st !== 'checked') all = false
+    }
+    if (!any) return 'unchecked'
+    if (all && leaves.length > 0) return 'checked'
+    return 'indeterminate'
+  }
+
+  const toggleFolder = (g: TreeGroup) => {
+    const st = folderState(g)
+    const nextFolders = new Set(selectedFolders)
+    const nextLeaves = new Set(selectedLeaves)
+    const descFolders = collectDescendantFolderIds(g)
+    const descLeaves = collectDescendantLeafIds(g)
+    if (st === 'checked') {
+      for (const id of descFolders) nextFolders.delete(id)
+      for (const id of descLeaves) nextLeaves.delete(id)
+    } else {
+      // clear granular descendants, use folder-level marker for compactness
+      for (const id of descFolders) nextFolders.delete(id)
+      nextFolders.add(g.folder.id)
+      for (const id of descLeaves) nextLeaves.delete(id)
+    }
+    setSelectedFolders(nextFolders)
+    setSelectedLeaves(nextLeaves)
+  }
+
+  const toggleLeaf = (leaf: DataSource) => {
+    setSelectedLeaves(prev => {
+      const next = new Set(prev)
+      next.has(leaf.id) ? next.delete(leaf.id) : next.add(leaf.id)
+      return next
+    })
+  }
+
+  const toggleExpanded = (id: number) => {
+    setExpanded(prev => {
+      const next = new Set(prev)
+      next.has(id) ? next.delete(id) : next.add(id)
+      return next
+    })
+  }
+
+  const renderGroup = (g: TreeGroup): ReactElement => {
+    const isOpen = expanded.has(g.folder.id)
+    const st = folderState(g)
+    return (
+      <div key={`f-${g.folder.id}`}>
+        <div className="flex items-center gap-1.5 py-1" style={{ paddingLeft: g.depth * 14 }}>
+          <button
+            onClick={() => toggleExpanded(g.folder.id)}
+            className="p-0.5 text-gray-400 dark:text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"
+          >
+            {isOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+          </button>
+          <input
+            type="checkbox"
+            checked={st === 'checked'}
+            ref={el => { if (el) el.indeterminate = st === 'indeterminate' }}
+            onChange={() => toggleFolder(g)}
+            className="rounded"
+          />
+          {isOpen
+            ? <FolderOpen size={15} className="text-amber-500" />
+            : <FolderIcon size={15} className="text-amber-500" />}
+          <span className="text-sm text-gray-700 dark:text-gray-300 truncate">{g.folder.name}</span>
+        </div>
+        {isOpen && (
+          <div>
+            {g.children.map(renderGroup)}
+            {g.leaves.map(l => renderLeafRow(l, g.depth + 1))}
+          </div>
+        )}
+      </div>
+    )
+  }
+
+  const renderLeafRow = (l: DataSource, depth: number): ReactElement => (
+    <div key={`l-${l.id}`} className="flex items-center gap-1.5 py-1" style={{ paddingLeft: depth * 14 + 20 }}>
+      <input
+        type="checkbox"
+        checked={selectedLeaves.has(l.id) || isCoveredByFolder(l)}
+        disabled={isCoveredByFolder(l)}
+        onChange={() => toggleLeaf(l)}
+        className="rounded"
+      />
+      <FileJson size={14} className="text-blue-500" />
+      <span className="text-sm text-gray-700 dark:text-gray-300 truncate">{l.name}</span>
+      <span className="ml-auto text-xs text-gray-400 dark:text-gray-500">{l.question_count}</span>
+    </div>
+  )
+
+  const isCoveredByFolder = (l: DataSource): boolean => {
+    if (l.data_source_folder_id == null) return false
+    // Walk up ancestors — if any is in selectedFolders, this leaf is covered.
+    let cur: number | null | undefined = l.data_source_folder_id
+    const byId = new Map(folderRows.map(f => [f.id, f]))
+    while (cur != null) {
+      if (selectedFolders.has(cur)) return true
+      const f = byId.get(cur)
+      cur = f?.parent_id ?? null
+    }
+    return false
+  }
+
   const count = Number(randomCount) || 10
   const canSubmit = (randomize || selected.size > 0) && (!showName || !!name.trim())
   const selectedIds = questions.filter(q => selected.has(q.id)).map(q => q.id)
@@ -87,11 +293,16 @@ export function QuizBuilder({
     mode,
     question_ids: selectedIds,
     count: randomize ? count : undefined,
-    datasource: datasource || undefined,
+    datasources: leafIdsOnlyForApi.length ? leafIdsOnlyForApi : undefined,
+    datasource_folders: folderIdsForApi.length ? folderIdsForApi : undefined,
     topic: topic || undefined,
     wrong_only: wrongOnly,
     flagged_only: flaggedOnly,
+    filter_combinator: (wrongOnly && flaggedOnly) ? filterCombinator : undefined,
   })
+
+  const hasSources = sources.length > 0 || folderRows.length > 0
+  const totalSelected = effectiveLeafIds.length
 
   return (
     <div className="max-w-2xl mx-auto p-4">
@@ -122,21 +333,37 @@ export function QuizBuilder({
         </div>
       </div>
 
-      <div className="mb-3 grid grid-cols-2 gap-3">
-        <div>
-          <label className="block text-xs font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wider mb-1">Source</label>
-          <select value={datasource} onChange={e => setDatasource(e.target.value ? Number(e.target.value) : '')} className={selectCls}>
-            <option value="">All sources</option>
-            {sources.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
-          </select>
+      <div className="mb-3">
+        <div className="flex items-center justify-between mb-1">
+          <label className="text-xs font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wider">Sources</label>
+          {(selectedFolders.size > 0 || selectedLeaves.size > 0) && (
+            <button
+              onClick={() => { setSelectedFolders(new Set()); setSelectedLeaves(new Set()) }}
+              className="text-xs text-gray-500 dark:text-gray-400 hover:underline"
+            >Clear</button>
+          )}
         </div>
-        <div>
-          <label className="block text-xs font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wider mb-1">Topic</label>
-          <select value={topic} onChange={e => setTopic(e.target.value)} className={selectCls}>
-            <option value="">All topics</option>
-            {topics.map(t => <option key={t} value={t}>{t}</option>)}
-          </select>
-        </div>
+        {hasSources ? (
+          <div className="border border-gray-200 dark:border-gray-700 rounded-xl p-2 bg-gray-50 dark:bg-gray-800/50 max-h-56 overflow-y-auto">
+            {tree.groups.map(renderGroup)}
+            {tree.leaves.map(l => renderLeafRow(l, 0))}
+          </div>
+        ) : (
+          <p className="text-sm text-gray-400 dark:text-gray-500">No data sources.</p>
+        )}
+        <p className="text-xs text-gray-400 dark:text-gray-500 mt-1">
+          {folderIdsForApi.length + leafIdsOnlyForApi.length === 0
+            ? 'All sources'
+            : `${totalSelected} source${totalSelected === 1 ? '' : 's'} selected`}
+        </p>
+      </div>
+
+      <div className="mb-3">
+        <label className="block text-xs font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wider mb-1">Topic</label>
+        <select value={topic} onChange={e => setTopic(e.target.value)} className={selectCls}>
+          <option value="">All topics</option>
+          {topics.map(t => <option key={t} value={t}>{t}</option>)}
+        </select>
       </div>
 
       <label className="flex items-center gap-2 mb-2 cursor-pointer">
@@ -144,10 +371,32 @@ export function QuizBuilder({
         <span className="text-sm text-gray-700 dark:text-gray-300">Only previously wrong questions</span>
       </label>
 
-      <label className="flex items-center gap-2 mb-4 cursor-pointer">
+      <label className={`flex items-center gap-2 cursor-pointer ${wrongOnly && flaggedOnly ? 'mb-2' : 'mb-4'}`}>
         <input type="checkbox" checked={flaggedOnly} onChange={e => setFlaggedOnly(e.target.checked)} className="rounded" />
         <span className="text-sm text-gray-700 dark:text-gray-300">Only flagged questions</span>
       </label>
+
+      {wrongOnly && flaggedOnly && (
+        <div className="flex items-center gap-2 mb-4 ml-6">
+          <span className="text-xs text-gray-500 dark:text-gray-400">Match:</span>
+          <div className="inline-flex rounded-lg border border-gray-200 dark:border-gray-600 overflow-hidden">
+            {(['and', 'or'] as const).map(v => (
+              <button
+                key={v}
+                type="button"
+                onClick={() => setFilterCombinator(v)}
+                className={`px-3 py-1 text-xs font-medium transition-colors ${
+                  filterCombinator === v
+                    ? 'bg-blue-600 text-white'
+                    : 'bg-white dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-600'
+                }`}
+              >
+                {v.toUpperCase()}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       {randomize ? (
         <div className="mb-5">
@@ -167,6 +416,16 @@ export function QuizBuilder({
                 {n}
               </button>
             ))}
+            <button
+              onClick={() => setRandomCount(-1)}
+              className={`px-3 py-1.5 rounded-lg text-sm font-medium border transition-all ${
+                randomCount === -1
+                  ? 'bg-blue-600 text-white border-blue-600'
+                  : 'border-gray-200 dark:border-gray-600 text-gray-600 dark:text-gray-300 hover:border-blue-300 dark:hover:border-blue-600 hover:text-blue-600 dark:hover:text-blue-400'
+              }`}
+            >
+              All
+            </button>
           </div>
         </div>
       ) : (
@@ -224,7 +483,13 @@ export function QuizBuilder({
       )}
 
       <div className="flex items-center justify-between">
-        <p className="text-sm text-gray-500 dark:text-gray-400">{randomize ? `${count} questions` : `${selected.size} selected`}</p>
+        <p className="text-sm text-gray-500 dark:text-gray-400">
+          {randomize
+            ? randomCount === -1
+              ? 'All questions'
+              : `${count} questions`
+            : `${selected.size} selected`}
+        </p>
         <button
           onClick={submit}
           disabled={!canSubmit || isPending}

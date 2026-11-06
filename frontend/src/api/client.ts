@@ -38,21 +38,40 @@ export const api = {
   getDataSources: (folderId: number) => req<DataSource[]>('GET', `/folders/${folderId}/datasources`),
   importDataSource: (folderId: number, b: ImportBody) =>
     req<DataSource>('POST', `/folders/${folderId}/datasources/import`, b),
+  updateDataSource: (id: number, b: UpdateDataSourceBody) =>
+    req<DataSource>('PATCH', `/datasources/${id}`, b),
   deleteDataSource: (id: number) => req<void>('DELETE', `/datasources/${id}`),
+
+  // Data source folders (nested groups)
+  getDataSourceFolders: (folderId: number) =>
+    req<DataSourceFolder[]>('GET', `/folders/${folderId}/datasource-folders`),
+  createDataSourceFolder: (folderId: number, b: CreateDataSourceFolderBody) =>
+    req<DataSourceFolder>('POST', `/folders/${folderId}/datasource-folders`, b),
+  updateDataSourceFolder: (id: number, b: UpdateDataSourceFolderBody) =>
+    req<DataSourceFolder>('PATCH', `/datasource-folders/${id}`, b),
+  deleteDataSourceFolder: (id: number, cascade = false) =>
+    req<void>('DELETE', `/datasource-folders/${id}${cascade ? '?cascade=true' : ''}`),
 
   // Questions
   getQuestions: (p: QuestionParams) => {
     const qs = new URLSearchParams()
-    if (p.datasource) qs.set('datasource', String(p.datasource))
+    if (p.datasources && p.datasources.length) qs.set('datasource', p.datasources.join(','))
+    if (p.datasourceFolders && p.datasourceFolders.length) qs.set('datasource_folder', p.datasourceFolders.join(','))
     if (p.topic) qs.set('topic', p.topic)
     if (p.wrongOnly) qs.set('wrong_only', 'true')
     if (p.flaggedOnly) qs.set('flagged_only', 'true')
+    if (p.filterCombinator) qs.set('filter_combinator', p.filterCombinator)
     if (p.folder) qs.set('folder', String(p.folder))
     if (p.limit) qs.set('limit', String(p.limit))
     return req<Question[]>('GET', `/questions?${qs}`)
   },
-  getTopics: (datasource?: number) =>
-    req<string[]>('GET', `/topics${datasource ? `?datasource=${datasource}` : ''}`),
+  getTopics: (datasources?: number[], datasourceFolders?: number[]) => {
+    const qs = new URLSearchParams()
+    if (datasources && datasources.length) qs.set('datasource', datasources.join(','))
+    if (datasourceFolders && datasourceFolders.length) qs.set('datasource_folder', datasourceFolders.join(','))
+    const s = qs.toString()
+    return req<string[]>('GET', `/topics${s ? `?${s}` : ''}`)
+  },
 
   // Saved quizzes
   getQuizzes: (folderId: number) => req<QuizWithStats[]>('GET', `/folders/${folderId}/quizzes`),
@@ -93,12 +112,35 @@ export const api = {
 // ── Types ─────────────────────────────────────────────────────────────────────
 
 export interface DataSource {
-  id: number; folder_id: number; name: string; description: string
+  id: number; folder_id: number; data_source_folder_id: number | null
+  name: string; description: string
   file_path: string; format: string; imported_at: string; question_count: number
+}
+
+export interface DataSourceFolder {
+  id: number; folder_id: number; parent_id: number | null
+  name: string; description: string; created_at: string
 }
 
 export interface ImportBody {
   name: string; description: string; file_path: string
+  parent_id?: number | null
+}
+
+export interface UpdateDataSourceBody {
+  name?: string; description?: string
+  data_source_folder_id?: number | null
+  clear_folder?: boolean
+}
+
+export interface CreateDataSourceFolderBody {
+  name: string; description?: string; parent_id?: number | null
+}
+
+export interface UpdateDataSourceFolderBody {
+  name?: string; description?: string
+  parent_id?: number | null
+  clear_parent?: boolean
 }
 
 export interface Choice {
@@ -111,7 +153,8 @@ export interface Question {
 }
 
 export interface QuestionParams {
-  datasource?: number; topic?: string; wrongOnly?: boolean; flaggedOnly?: boolean; folder?: number; limit?: number
+  datasources?: number[]; datasourceFolders?: number[]
+  topic?: string; wrongOnly?: boolean; flaggedOnly?: boolean; filterCombinator?: 'and' | 'or'; folder?: number; limit?: number
 }
 
 export interface FlaggedQuestion {
@@ -119,7 +162,7 @@ export interface FlaggedQuestion {
 }
 
 export interface Folder {
-  id: number; name: string; description: string; color: string; created_at: string
+  id: number; parent_id: number | null; name: string; description: string; color: string; created_at: string
 }
 
 export interface Quiz {
@@ -138,10 +181,12 @@ export interface EphemeralBody {
   mode: string
   question_ids?: number[]
   count?: number
-  datasource?: number
+  datasources?: number[]
+  datasource_folders?: number[]
   topic?: string
   wrong_only?: boolean
   flagged_only?: boolean
+  filter_combinator?: 'and' | 'or'
 }
 
 export interface Attempt {

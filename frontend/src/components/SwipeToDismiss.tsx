@@ -32,14 +32,22 @@ export function SwipeToDismiss({
     base.current = dx
     moved.current = false
     setDragging(true)
-    e.currentTarget.setPointerCapture(e.pointerId)
+    // Don't setPointerCapture here — it would redirect pointerup away from
+    // child buttons and suppress their synthesized click on desktop (mice
+    // require pointerdown+pointerup on the same element for a click). We
+    // capture only once a real drag begins (see onPointerMove).
   }
 
   const onPointerMove = (e: PointerEvent) => {
     if (startX.current === null) return
     const delta = e.clientX - startX.current
-    if (Math.abs(delta) > 4) moved.current = true
-    setDx(Math.min(0, Math.max(-ACTION_WIDTH, base.current + delta)))
+    if (Math.abs(delta) > 4 && !moved.current) {
+      moved.current = true
+      e.currentTarget.setPointerCapture(e.pointerId)
+    }
+    if (moved.current) {
+      setDx(Math.min(0, Math.max(-ACTION_WIDTH, base.current + delta)))
+    }
   }
 
   const endDrag = () => {

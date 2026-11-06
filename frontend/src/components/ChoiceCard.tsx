@@ -1,4 +1,6 @@
+import type { KeyboardEvent } from 'react'
 import type { Choice } from '../api/client'
+import { FormattedText } from './FormattedText'
 
 interface Props {
   choice: Choice
@@ -27,18 +29,31 @@ export function ChoiceCard({ choice, selected, revealed, onClick, disabled }: Pr
     label = 'bg-blue-500 text-white'
   }
 
+  const inactive = disabled || revealed
+
+  const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (inactive || !onClick) return
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault()
+      onClick()
+    }
+  }
+
   return (
-    <button
-      onClick={onClick}
-      disabled={disabled || revealed}
-      className={`w-full text-left flex items-start gap-3 p-4 rounded-xl border-2 transition-all ${bg} ${
-        disabled || revealed ? 'cursor-default' : 'cursor-pointer'
+    <div
+      role="button"
+      tabIndex={inactive ? -1 : 0}
+      onClick={inactive ? undefined : onClick}
+      onKeyDown={handleKeyDown}
+      aria-disabled={inactive}
+      className={`w-full text-left flex items-start gap-3 p-4 rounded-xl border-2 transition-all focus:outline-none focus:ring-2 focus:ring-blue-400 focus:ring-offset-2 focus:ring-offset-white dark:focus:ring-offset-gray-900 ${bg} ${
+        inactive ? 'cursor-default' : 'cursor-pointer'
       }`}
     >
       <span className={`flex-shrink-0 w-7 h-7 rounded-full flex items-center justify-center text-sm font-semibold ${label}`}>
         {choice.label}
       </span>
-      <span className="text-gray-800 dark:text-gray-200 leading-snug pt-0.5">{choice.content}</span>
-    </button>
+      <FormattedText text={choice.content} className="text-gray-800 dark:text-gray-200 leading-snug pt-0.5" />
+    </div>
   )
 }

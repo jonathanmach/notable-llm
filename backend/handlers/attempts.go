@@ -153,19 +153,30 @@ func StartEphemeralAttempt(w http.ResponseWriter, r *http.Request) {
 		Mode        string `json:"mode"`
 		QuestionIDs []uint `json:"question_ids"`
 		Count       int    `json:"count"`
-		Datasource  *uint  `json:"datasource"`
-		Topic       string `json:"topic"`
+		Datasources       []uint `json:"datasources"`
+		DatasourceFolders []uint `json:"datasource_folders"`
+		Topic             string `json:"topic"`
 		WrongOnly   bool   `json:"wrong_only"`
 		FlaggedOnly bool   `json:"flagged_only"`
+		FilterCombinator string `json:"filter_combinator"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		http.Error(w, "bad request", http.StatusBadRequest)
 		return
 	}
 
+	datasources := body.Datasources
+	if len(body.DatasourceFolders) > 0 {
+		ids := make([]int, len(body.DatasourceFolders))
+		for i, v := range body.DatasourceFolders {
+			ids[i] = int(v)
+		}
+		datasources = append(datasources, expandDataSourceFolders(ids)...)
+	}
+
 	qids := body.QuestionIDs
 	if len(qids) == 0 {
-		qids = selectRandomQuestions(uint(folderID), body.Count, body.Datasource, body.Topic, body.WrongOnly, body.FlaggedOnly)
+		qids = selectRandomQuestions(uint(folderID), body.Count, datasources, body.Topic, body.WrongOnly, body.FlaggedOnly, body.FilterCombinator)
 	}
 	if len(qids) == 0 {
 		http.Error(w, "no questions available", http.StatusBadRequest)
@@ -183,36 +194,48 @@ func StartEphemeralAttempt(w http.ResponseWriter, r *http.Request) {
 // selectRandomQuestions returns up to `count` question IDs for a folder, with
 // questions without recorded answers ordered before previously answered
 // questions and random ordering within each group.
-func selectRandomQuestions(folderID uint, count int, datasource *uint, topic string, wrongOnly bool, flaggedOnly bool) []uint {
-	if count <= 0 {
+func selectRandomQuestions(folderID uint, count int, datasources []uint, topic string, wrongOnly bool, flaggedOnly bool, combinator string) []uint {
+	if count == 0 {
 		count = 10
+	}
+	if combinator != "or" {
+		combinator = "and"
 	}
 	q := db.DB.Model(&models.Question{}).
 		Joins("JOIN data_sources ds ON ds.id = questions.data_source_id").
 		Where("ds.folder_id = ?", folderID)
-	if datasource != nil {
-		q = q.Where("questions.data_source_id = ?", *datasource)
+	if len(datasources) > 0 {
+		q = q.Where("questions.data_source_id IN ?", datasources)
 	}
 	if topic != "" {
 		q = q.Where("questions.topic = ?", topic)
 	}
-	if wrongOnly {
-		q = q.Where(`questions.id IN (
-			SELECT DISTINCT r.question_id FROM responses r WHERE r.is_correct = 0
-		)`)
-	}
-	if flaggedOnly {
-		q = q.Where(`questions.id IN (
-			SELECT DISTINCT fq.question_id FROM flagged_questions fq
-			JOIN attempts a ON a.id = fq.attempt_id
-			WHERE a.folder_id = ?
-		)`, folderID)
+	wrongSQL := `questions.id IN (
+		SELECT DISTINCT r.question_id FROM responses r WHERE r.is_correct = 0
+	)`
+	flaggedSQL := `(questions.flagged = ? OR questions.id IN (
+		SELECT DISTINCT fq.question_id FROM flagged_questions fq
+		JOIN attempts a ON a.id = fq.attempt_id
+		WHERE a.folder_id = ?
+	))`
+	switch {
+	case wrongOnly && flaggedOnly && combinator == "or":
+		q = q.Where("(("+wrongSQL+") OR "+flaggedSQL+")", true, folderID)
+	case wrongOnly && flaggedOnly:
+		q = q.Where(wrongSQL).Where(flaggedSQL, true, folderID)
+	case wrongOnly:
+		q = q.Where(wrongSQL)
+	case flaggedOnly:
+		q = q.Where(flaggedSQL, true, folderID)
 	}
 	// Unanswered (NOT IN responses -> 0) sorts before answered (1); RANDOM()
 	// shuffles within each group so the same unseen set isn't always first.
 	q = q.Order(`(questions.id IN (SELECT DISTINCT question_id FROM responses)) ASC`).
-		Order("RANDOM()").
-		Limit(count)
+		Order("RANDOM()")
+	
+	if count > 0 {
+		q = q.Limit(count)
+	}
 
 	var qids []uint
 	q.Pluck("questions.id", &qids)

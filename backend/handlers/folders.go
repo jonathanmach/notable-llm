@@ -35,16 +35,62 @@ func UpdateFolder(w http.ResponseWriter, r *http.Request) {
 	}
 	json.NewDecoder(r.Body).Decode(&f)
 	f.ID = uint(id)
+	if f.ParentID != nil {
+		if *f.ParentID == f.ID {
+			http.Error(w, "folder cannot be its own parent", http.StatusBadRequest)
+			return
+		}
+		if folderCycle(f.ID, *f.ParentID) {
+			http.Error(w, "move would create a cycle", http.StatusBadRequest)
+			return
+		}
+	}
 	db.DB.Save(&f)
 	jsonOK(w, f)
+}
+
+// folderCycle returns true if setting newParent as parent of id would create a
+// cycle — i.e. id already appears in newParent's ancestor chain.
+func folderCycle(id, newParent uint) bool {
+	cur := newParent
+	for i := 0; i < 1000; i++ {
+		if cur == id {
+			return true
+		}
+		var parent *uint
+		row := db.DB.Model(&models.Folder{}).Select("parent_id").Where("id = ?", cur).Row()
+		if err := row.Scan(&parent); err != nil || parent == nil {
+			return false
+		}
+		cur = *parent
+	}
+	return true
+}
+
+// collectFolderSubtree returns id and all descendant folder ids.
+func collectFolderSubtree(root uint) []uint {
+	all := []uint{root}
+	frontier := []uint{root}
+	for len(frontier) > 0 {
+		var next []uint
+		db.DB.Model(&models.Folder{}).Where("parent_id IN ?", frontier).Pluck("id", &next)
+		if len(next) == 0 {
+			break
+		}
+		all = append(all, next...)
+		frontier = next
+	}
+	return all
 }
 
 func DeleteFolder(w http.ResponseWriter, r *http.Request) {
 	id, _ := strconv.Atoi(chi.URLParam(r, "id"))
 
-	// Cascade: delete questions + choices for each data source in this folder
+	folderIDs := collectFolderSubtree(uint(id))
+
+	// Cascade: delete questions + choices for each data source in the subtree
 	var dsIDs []uint
-	db.DB.Model(&models.DataSource{}).Where("folder_id = ?", id).Pluck("id", &dsIDs)
+	db.DB.Model(&models.DataSource{}).Where("folder_id IN ?", folderIDs).Pluck("id", &dsIDs)
 	if len(dsIDs) > 0 {
 		var qIDs []uint
 		db.DB.Model(&models.Question{}).Where("data_source_id IN ?", dsIDs).Pluck("id", &qIDs)
@@ -57,7 +103,7 @@ func DeleteFolder(w http.ResponseWriter, r *http.Request) {
 
 	// Cascade: delete quizzes and their question links
 	var quizIDs []uint
-	db.DB.Model(&models.Quiz{}).Where("folder_id = ?", id).Pluck("id", &quizIDs)
+	db.DB.Model(&models.Quiz{}).Where("folder_id IN ?", folderIDs).Pluck("id", &quizIDs)
 	if len(quizIDs) > 0 {
 		db.DB.Where("quiz_id IN ?", quizIDs).Delete(&models.QuizQuestion{})
 		db.DB.Where("id IN ?", quizIDs).Delete(&models.Quiz{})
@@ -65,7 +111,7 @@ func DeleteFolder(w http.ResponseWriter, r *http.Request) {
 
 	// Cascade: delete attempts and their responses
 	var attemptIDs []uint
-	db.DB.Model(&models.Attempt{}).Where("folder_id = ?", id).Pluck("id", &attemptIDs)
+	db.DB.Model(&models.Attempt{}).Where("folder_id IN ?", folderIDs).Pluck("id", &attemptIDs)
 	if len(attemptIDs) > 0 {
 		db.DB.Where("attempt_id IN ?", attemptIDs).Delete(&models.Response{})
 		db.DB.Where("attempt_id IN ?", attemptIDs).Delete(&models.AttemptQ{})
@@ -73,6 +119,7 @@ func DeleteFolder(w http.ResponseWriter, r *http.Request) {
 		db.DB.Where("id IN ?", attemptIDs).Delete(&models.Attempt{})
 	}
 
-	db.DB.Delete(&models.Folder{}, id)
+	db.DB.Where("folder_id IN ?", folderIDs).Delete(&models.DataSourceFolder{})
+	db.DB.Where("id IN ?", folderIDs).Delete(&models.Folder{})
 	w.WriteHeader(http.StatusNoContent)
 }

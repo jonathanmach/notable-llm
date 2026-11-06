@@ -17,12 +17,16 @@ RUN go mod download
 FROM backend-base AS backend-build
 COPY backend/ ./
 COPY --from=frontend-build /app/frontend/dist ./static
-RUN CGO_ENABLED=1 GOOS=linux go build -o quiz-app .
+RUN --mount=type=cache,target=/root/.cache/go-build \
+    --mount=type=cache,target=/go/pkg/mod \
+    CGO_ENABLED=1 GOOS=linux go build -o quiz-app .
 
 # Stage 4: dev backend runtime without bundled frontend assets
 FROM backend-base AS backend-dev-build
 COPY backend/ ./
-RUN CGO_ENABLED=1 GOOS=linux go build -o quiz-app .
+RUN --mount=type=cache,target=/root/.cache/go-build \
+    --mount=type=cache,target=/go/pkg/mod \
+    CGO_ENABLED=1 GOOS=linux go build -o quiz-app .
 
 FROM alpine:3.19 AS backend-dev-runtime
 RUN apk add --no-cache ca-certificates

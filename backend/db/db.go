@@ -29,6 +29,7 @@ func Init(dsn string) {
 
 	if err := DB.AutoMigrate(
 		&models.DataSource{},
+		&models.DataSourceFolder{},
 		&models.Question{},
 		&models.Choice{},
 		&models.Folder{},

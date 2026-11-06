@@ -60,7 +60,14 @@ func main() {
 		// Data sources (folder-scoped)
 		r.Get("/folders/{fid}/datasources", handlers.ListDataSources)
 		r.Post("/folders/{fid}/datasources/import", handlers.ImportDataSource)
+		r.Patch("/datasources/{id}", handlers.UpdateDataSource)
 		r.Delete("/datasources/{id}", handlers.DeleteDataSource)
+
+		// Data source folders (nested groups within a top-level folder)
+		r.Get("/folders/{fid}/datasource-folders", handlers.ListDataSourceFolders)
+		r.Post("/folders/{fid}/datasource-folders", handlers.CreateDataSourceFolder)
+		r.Patch("/datasource-folders/{id}", handlers.UpdateDataSourceFolder)
+		r.Delete("/datasource-folders/{id}", handlers.DeleteDataSourceFolder)
 
 		// Questions + topics (for quiz/attempt creation)
 		r.Get("/questions", handlers.ListQuestions)

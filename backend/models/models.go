@@ -3,14 +3,24 @@ package models
 import "time"
 
 type DataSource struct {
-	ID            uint      `gorm:"primaryKey" json:"id"`
-	FolderID      uint      `json:"folder_id"`
-	Name          string    `json:"name"`
-	Description   string    `json:"description"`
-	FilePath      string    `json:"file_path"`
-	Format        string    `json:"format"`
-	ImportedAt    time.Time `json:"imported_at"`
-	QuestionCount int       `json:"question_count"`
+	ID                 uint      `gorm:"primaryKey" json:"id"`
+	FolderID           uint      `json:"folder_id"`
+	DataSourceFolderID *uint     `gorm:"index" json:"data_source_folder_id"`
+	Name               string    `json:"name"`
+	Description        string    `json:"description"`
+	FilePath           string    `json:"file_path"`
+	Format             string    `json:"format"`
+	ImportedAt         time.Time `json:"imported_at"`
+	QuestionCount      int       `json:"question_count"`
+}
+
+type DataSourceFolder struct {
+	ID          uint      `gorm:"primaryKey" json:"id"`
+	FolderID    uint      `gorm:"index" json:"folder_id"`
+	ParentID    *uint     `gorm:"index" json:"parent_id"`
+	Name        string    `json:"name"`
+	Description string    `json:"description"`
+	CreatedAt   time.Time `json:"created_at"`
 }
 
 type Question struct {
@@ -20,6 +30,7 @@ type Question struct {
 	Explanation  string   `json:"explanation"`
 	Topic        string   `json:"topic"`
 	Type         string   `json:"type"`
+	Flagged      bool     `json:"flagged"`
 	Choices      []Choice `gorm:"foreignKey:QuestionID" json:"choices,omitempty"`
 }
 
@@ -33,6 +44,7 @@ type Choice struct {
 
 type Folder struct {
 	ID          uint      `gorm:"primaryKey" json:"id"`
+	ParentID    *uint     `gorm:"index" json:"parent_id"`
 	Name        string    `json:"name"`
 	Description string    `json:"description"`
 	Color       string    `json:"color"`

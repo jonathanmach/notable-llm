@@ -14,10 +14,12 @@ export function QuickQuiz() {
     mutationFn: (cfg: QuizConfig) => api.startEphemeral(fid, {
       mode: cfg.mode,
       count: cfg.count,
-      datasource: cfg.datasource,
+      datasources: cfg.datasources,
+      datasource_folders: cfg.datasource_folders,
       topic: cfg.topic,
       wrong_only: cfg.wrong_only,
       flagged_only: cfg.flagged_only,
+      filter_combinator: cfg.filter_combinator,
     }),
     onSuccess: (attempt) => nav(`/attempts/${attempt.id}`),
   })

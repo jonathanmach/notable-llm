@@ -16,11 +16,12 @@ type gcpQuestion struct {
 	Correct     int      `json:"correct"`
 	Explanation string   `json:"explanation"`
 	Topic       string   `json:"topic"`
+	Flagged     bool     `json:"flagged"`
 }
 
 var labels = []string{"A", "B", "C", "D", "E", "F"}
 
-func ImportJSON(folderID uint, name, description, filePath string) (*models.DataSource, error) {
+func ImportJSON(folderID uint, name, description, filePath string, parentID *uint) (*models.DataSource, error) {
 	f, err := os.Open(filePath)
 	if err != nil {
 		return nil, fmt.Errorf("cannot open file: %w", err)
@@ -33,12 +34,13 @@ func ImportJSON(folderID uint, name, description, filePath string) (*models.Data
 	}
 
 	ds := models.DataSource{
-		FolderID:    folderID,
-		Name:        name,
-		Description: description,
-		FilePath:    filePath,
-		Format:      "json",
-		ImportedAt:  time.Now(),
+		FolderID:           folderID,
+		DataSourceFolderID: parentID,
+		Name:               name,
+		Description:        description,
+		FilePath:           filePath,
+		Format:             "json",
+		ImportedAt:         time.Now(),
 	}
 	if err := db.DB.Create(&ds).Error; err != nil {
 		return nil, fmt.Errorf("create datasource: %w", err)
@@ -51,6 +53,7 @@ func ImportJSON(folderID uint, name, description, filePath string) (*models.Data
 			Explanation:  q.Explanation,
 			Topic:        q.Topic,
 			Type:         "mcq",
+			Flagged:      q.Flagged,
 		}
 		if err := db.DB.Create(&question).Error; err != nil {
 			return nil, fmt.Errorf("create question: %w", err)

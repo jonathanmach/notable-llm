@@ -73,7 +73,7 @@ POST   /api/folders/{fid}/datasources/import   body: {name, description, file_pa
 DELETE /api/datasources/{id}
 
 # Questions (for quiz/attempt creation UI)
-GET    /api/questions?datasource=&topic=&wrong_only=&limit=
+GET    /api/questions?datasource=&topic=&wrong_only=&flagged_only=&filter_combinator=and|or&limit=
 GET    /api/topics?datasource=
 
 # Saved Quizzes
@@ -135,7 +135,8 @@ PATCH  /api/attempts/{id}/complete
   "options": ["Option A text", "Option B text", "Option C text", "Option D text"],
   "correct": 1,
   "explanation": "Why the correct answer is correct.",
-  "topic": "Topic name"
+  "topic": "Topic name",
+  "flagged": false
 }
 ```
 

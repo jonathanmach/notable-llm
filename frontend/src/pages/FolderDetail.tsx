@@ -5,7 +5,7 @@ import { api } from '../api/client'
 import type { QuizWithStats, ActiveAttempt } from '../api/client'
 import {
   ArrowLeft, Plus, Trash2, BarChart2, Play, RotateCcw,
-  Clock, Database, ChevronDown, ChevronUp, Zap, MoreVertical, BookMarked, Pencil,
+  Clock, Database, ChevronDown, ChevronUp, Zap, MoreVertical, BookMarked, Pencil, FolderInput,
 } from 'lucide-react'
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts'
 import { SwipeToDismiss } from '../components/SwipeToDismiss'
@@ -30,6 +30,7 @@ export function FolderDetail() {
   const [confirmDeleteFolder, setConfirmDeleteFolder] = useState(false)
   const [renaming, setRenaming] = useState(false)
   const [renameValue, setRenameValue] = useState('')
+  const [moving, setMoving] = useState(false)
 
   const { data: folders = [] } = useQuery({ queryKey: ['folders'], queryFn: api.getFolders })
   const folder = folders.find(f => f.id === fid)
@@ -86,6 +87,25 @@ export function FolderDetail() {
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['folders'] }); setRenaming(false) },
   })
 
+  const moveFolderMut = useMutation({
+    mutationFn: (parent_id: number | null) => api.updateFolder(fid, { parent_id }),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['folders'] }); setMoving(false) },
+  })
+
+  // Descendants of this folder are invalid move targets (would create cycle).
+  const invalidTargets = new Set<number>()
+  const collectDesc = (parentId: number) => {
+    for (const f of folders) {
+      if (f.parent_id === parentId && !invalidTargets.has(f.id)) {
+        invalidTargets.add(f.id)
+        collectDesc(f.id)
+      }
+    }
+  }
+  collectDesc(fid)
+  invalidTargets.add(fid)
+  const moveTargets = folders.filter(f => !invalidTargets.has(f.id))
+
   const abandonMut = useMutation({
     mutationFn: (attemptId: number) => api.deleteAttempt(attemptId),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['active-attempts', fid] }),
@@ -132,6 +152,12 @@ export function FolderDetail() {
                   <Pencil size={14} /> Rename folder
                 </button>
                 <button
+                  onClick={() => { setMenuOpen(false); setMoving(true) }}
+                  className="w-full flex items-center gap-2 px-4 py-2.5 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
+                >
+                  <FolderInput size={14} /> Move folder…
+                </button>
+                <button
                   onClick={() => { setMenuOpen(false); setConfirmDeleteFolder(true) }}
                   className="w-full flex items-center gap-2 px-4 py-2.5 text-sm text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"
                 >
@@ -170,6 +196,31 @@ export function FolderDetail() {
               className="px-4 py-2 text-sm text-white bg-blue-600 rounded-lg hover:bg-blue-700 disabled:opacity-50"
             >
               {renameFolderMut.isPending ? 'Saving…' : 'Save'}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Move folder */}
+      {moving && (
+        <div className="bg-white dark:bg-gray-800 border border-blue-300 dark:border-blue-600 rounded-xl p-4">
+          <p className="text-sm font-semibold text-gray-800 dark:text-gray-100 mb-2">Move folder</p>
+          <select
+            defaultValue={folder?.parent_id ?? ''}
+            onChange={e => moveFolderMut.mutate(e.target.value ? Number(e.target.value) : null)}
+            className="w-full border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 rounded-lg px-3 py-2 text-sm mb-3 focus:outline-none focus:border-blue-400"
+          >
+            <option value="">(none — top level)</option>
+            {moveTargets.map(f => (
+              <option key={f.id} value={f.id}>{f.name}</option>
+            ))}
+          </select>
+          <div className="flex justify-end">
+            <button
+              onClick={() => setMoving(false)}
+              className="px-4 py-2 text-sm text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700"
+            >
+              Close
             </button>
           </div>
         </div>

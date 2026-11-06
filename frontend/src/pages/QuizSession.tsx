@@ -5,6 +5,7 @@ import { api } from '../api/client'
 import type { Question, Response, AttemptDetail } from '../api/client'
 import { ProgressBar } from '../components/ProgressBar'
 import { ChoiceCard } from '../components/ChoiceCard'
+import { FormattedText } from '../components/FormattedText'
 import { useSwipe } from '../hooks/useSwipe'
 import { ChevronLeft, ChevronRight, Flag } from 'lucide-react'
 
@@ -115,15 +116,15 @@ export function QuizSession() {
   if (!currentQ) return null
 
   return (
-    <div className="max-w-md mx-auto min-h-svh flex flex-col bg-white dark:bg-gray-900">
+    <div className="max-w-4xl mx-auto h-svh flex flex-col bg-white dark:bg-gray-900">
       <ProgressBar current={answeredCount} total={questions.length} wrong={wrong} correct={correct} />
 
       <div className="flex-1 overflow-y-auto p-4" {...swipeHandlers}>
         <div className="flex items-start justify-between gap-2 mb-5">
-          <p className="text-gray-800 dark:text-gray-200 text-base leading-relaxed flex-1">
+          <div className="text-gray-800 dark:text-gray-200 text-base leading-relaxed flex-1">
             <span className="font-semibold text-gray-400 dark:text-gray-500 mr-2">{currentIdx + 1}.</span>
-            {currentQ.content}
-          </p>
+            <FormattedText text={currentQ.content} inline />
+          </div>
           <button
             onClick={() => toggleFlagMut.mutate({ questionId: currentQ.id, flagged: isFlagged })}
             aria-label={isFlagged ? 'Unflag question' : 'Flag question for review'}
@@ -162,7 +163,7 @@ export function QuizSession() {
             <p className={`font-semibold mb-1 ${currentResponse.is_correct ? 'text-green-700 dark:text-green-400' : 'text-red-700 dark:text-red-400'}`}>
               {currentResponse.is_correct ? '✓ Right answer' : '✕ Not quite'}
             </p>
-            {currentQ.explanation}
+            <FormattedText text={currentQ.explanation} />
           </div>
         )}
 
