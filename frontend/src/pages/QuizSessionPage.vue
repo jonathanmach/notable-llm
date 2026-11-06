@@ -46,6 +46,8 @@ const correctCount = computed(() => [...responses.value.values()].filter(r => r.
 const total = computed(() => questions.value.length)
 const isLast = computed(() => currentIdx.value === total.value - 1)
 const allAnswered = computed(() => total.value > 0 && answeredCount.value === total.value)
+// Long explanations sit straight and full width; the tilt only suits a short note.
+const longNote = computed(() => (q.value?.explanation.length ?? 0) > 280)
 const folderLink = computed(() => (data.value ? `/folders/${data.value.attempt.folder_id}` : '/'))
 
 type ChoiceState = 'idle' | 'chosen' | 'correct' | 'wrong' | 'dim'
@@ -217,7 +219,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 
           <aside
             v-if="revealed && q.explanation"
-            class="sticky-note self-end w-[min(320px,100%)] px-4 py-3.5 rotate-[1.2deg] flex flex-col gap-1"
+            class="sticky-note px-4 py-3.5 flex flex-col gap-1 [overflow-wrap:anywhere]"
+            :class="longNote ? 'w-full' : 'self-end w-[min(320px,100%)] rotate-[1.2deg]'"
           >
             <span class="hand text-[19px] font-bold">{{ response?.is_correct ? 'Got it! Why:' : 'Why' }}</span>
             <FormattedText :text="q.explanation" class="text-[15px] leading-[1.45]" />

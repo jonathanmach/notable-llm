@@ -1,5 +1,6 @@
 <script setup lang="ts">
-export interface TopicAccuracy { topic: string; accuracy: number }
+import { plural } from '../lib/format'
+export interface TopicAccuracy { topic: string; accuracy: number; answered: number }
 defineProps<{ topics: TopicAccuracy[] }>()
 </script>
 
@@ -8,7 +9,7 @@ defineProps<{ topics: TopicAccuracy[] }>()
     <div v-for="t in topics" :key="t.topic" class="row-divider flex flex-col gap-1.5 py-3">
       <div class="flex justify-between gap-3 text-base">
         <span class="font-semibold">{{ t.topic }}</span>
-        <span class="font-bold tabular-nums">{{ t.accuracy }}%</span>
+        <span class="tabular-nums shrink-0"><span class="text-sm muted mr-2">{{ plural(t.answered, 'answer') }}</span><span class="font-bold">{{ t.accuracy }}%</span></span>
       </div>
       <div class="h-2.5 rounded-[3px] bg-bar-bg" role="presentation">
         <div

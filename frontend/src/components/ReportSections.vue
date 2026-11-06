@@ -5,14 +5,12 @@ import ScoreChart from './ScoreChart.vue'
 import TopicBars from './TopicBars.vue'
 import HistoryList from './HistoryList.vue'
 import { plural } from '../lib/format'
+import { topicStats } from '../lib/topics'
 
 const props = defineProps<{ analytics: FolderAnalytics; folderId: number }>()
 
 const topics = computed(() =>
-  props.analytics.weak_topics
-    .map(t => ({ topic: t.topic, accuracy: Math.round(100 - t.wrong_pct) }))
-    .sort((a, b) => a.accuracy - b.accuracy)
-    .slice(0, 8),
+  topicStats(props.analytics.weak_topics).slice(0, 8),
 )
 const due = computed(() => props.analytics.due_for_review)
 </script>

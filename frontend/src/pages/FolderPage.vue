@@ -14,6 +14,7 @@ import { TAB_COLORS, tabStyle } from '../lib/colors'
 import { childFolders, descendantIds } from '../lib/tree'
 import { initial, modeLabel, plural } from '../lib/format'
 import { loadLastQuiz } from '../lib/lastQuiz'
+import { topicStats, isWeak } from '../lib/topics'
 
 const route = useRoute()
 const router = useRouter()
@@ -36,12 +37,8 @@ const sources = computed(() => sourcesData.value ?? [])
 const { data: analytics } = useQuery({ queryKey: ['analytics', fid], queryFn: () => api.getFolderAnalytics(fid.value) })
 
 const questionTotal = computed(() => sources.value.reduce((a, s) => a + (s.question_count || 0), 0))
-const topics = computed(() =>
-  (analytics.value?.weak_topics ?? [])
-    .map(t => ({ topic: t.topic, accuracy: Math.round(100 - t.wrong_pct) }))
-    .sort((a, b) => a.accuracy - b.accuracy),
-)
-const weakTopics = computed(() => topics.value.filter(t => t.accuracy < 60).slice(0, 4))
+const topics = computed(() => topicStats(analytics.value?.weak_topics))
+const weakTopics = computed(() => topics.value.filter(t => isWeak(t, 60)).slice(0, 4))
 const lastScore = computed(() => {
   const h = analytics.value?.history ?? []
   return h.length ? h[h.length - 1] : null
@@ -284,7 +281,10 @@ const sourceBar = (groupId: number | null) => (groupId == null ? 'var(--rule)' :
             />
             <span class="relative">{{ t.topic }}</span>
           </span>
-          <span class="text-[15px] font-bold tabular-nums">{{ t.accuracy }}%</span>
+          <span class="flex flex-col items-end shrink-0">
+            <span class="text-[15px] font-bold tabular-nums">{{ t.accuracy }}%</span>
+            <span class="text-xs muted tabular-nums">{{ plural(t.answered, 'answer') }}</span>
+          </span>
         </div>
       </div>
     </section>

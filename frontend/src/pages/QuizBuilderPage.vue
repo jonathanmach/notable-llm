@@ -11,6 +11,7 @@ import HandCircle from '../components/HandCircle.vue'
 import { buildSourceTree, groupLeafIds, type SourceGroup } from '../lib/tree'
 import { plural } from '../lib/format'
 import { saveLastQuiz } from '../lib/lastQuiz'
+import { topicStats, isWeak } from '../lib/topics'
 
 const props = defineProps<{ saved: boolean }>()
 
@@ -102,11 +103,7 @@ const { data: topicList } = useQuery({
   queryFn: () => api.getTopics(includedIds.value),
   enabled: computed(() => includedIds.value.length > 0),
 })
-const accuracy = computed(() => {
-  const m = new Map<string, number>()
-  for (const t of analytics.value?.weak_topics ?? []) m.set(t.topic, Math.round(100 - t.wrong_pct))
-  return m
-})
+const stats = computed(() => new Map(topicStats(analytics.value?.weak_topics).map(t => [t.topic, t])))
 const picked = ref<string[]>([])
 const topicQuery = ref('')
 const available = computed(() => new Set(topicList.value ?? []))
@@ -117,15 +114,18 @@ const topicRows = computed(() => {
   const needle = topicQuery.value.trim().toLowerCase()
   return (topicList.value ?? [])
     .filter(t => !needle || t.toLowerCase().includes(needle))
-    .map(t => ({ name: t, acc: accuracy.value.get(t) }))
+    .map(t => ({ name: t, stat: stats.value.get(t) }))
     .sort((a, b) => {
-      if (a.acc !== undefined && b.acc !== undefined) return a.acc - b.acc
-      if (a.acc !== undefined) return -1
-      if (b.acc !== undefined) return 1
+      if (a.stat && b.stat) return a.stat.score - b.stat.score || b.stat.answered - a.stat.answered
+      if (a.stat) return -1
+      if (b.stat) return 1
       return a.name.localeCompare(b.name)
     })
 })
-const weakTopics = computed(() => (topicList.value ?? []).filter(t => (accuracy.value.get(t) ?? 101) < WEAK))
+const weakTopics = computed(() => (topicList.value ?? []).filter(t => {
+  const s = stats.value.get(t)
+  return !!s && isWeak(s, WEAK)
+}))
 function toggleTopic(t: string) {
   picked.value = picked.value.includes(t) ? picked.value.filter(x => x !== t) : [...picked.value, t]
 }
@@ -374,9 +374,9 @@ function submit() {
           >
             <CheckMark :state="picked.includes(t.name) ? 'on' : 'off'" />
             <span class="flex-1 min-w-0 text-[15px] font-semibold">
-              <span :class="{ 'hl-mark !bg-hl-soft': t.acc !== undefined && t.acc < WEAK }">{{ t.name }}</span>
+              <span :class="{ 'hl-mark !bg-hl-soft': t.stat && isWeak(t.stat, WEAK) }">{{ t.name }}</span>
             </span>
-            <span class="text-sm muted tabular-nums">{{ t.acc === undefined ? 'new' : t.acc + '%' }}</span>
+            <span class="text-sm muted tabular-nums">{{ t.stat ? `${t.stat.accuracy}% of ${t.stat.answered}` : 'new' }}</span>
           </button>
           <p v-if="!topicRows.length" class="m-0 py-4 text-[15px] muted">No topics match that search.</p>
         </div>
