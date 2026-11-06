@@ -57,7 +57,7 @@ export const api = {
     const qs = new URLSearchParams()
     if (p.datasources && p.datasources.length) qs.set('datasource', p.datasources.join(','))
     if (p.datasourceFolders && p.datasourceFolders.length) qs.set('datasource_folder', p.datasourceFolders.join(','))
-    if (p.topic) qs.set('topic', p.topic)
+    for (const t of p.topics ?? []) qs.append('topic', t)
     if (p.wrongOnly) qs.set('wrong_only', 'true')
     if (p.flaggedOnly) qs.set('flagged_only', 'true')
     if (p.filterCombinator) qs.set('filter_combinator', p.filterCombinator)
@@ -154,7 +154,7 @@ export interface Question {
 
 export interface QuestionParams {
   datasources?: number[]; datasourceFolders?: number[]
-  topic?: string; wrongOnly?: boolean; flaggedOnly?: boolean; filterCombinator?: 'and' | 'or'; folder?: number; limit?: number
+  topics?: string[]; wrongOnly?: boolean; flaggedOnly?: boolean; filterCombinator?: 'and' | 'or'; folder?: number; limit?: number
 }
 
 export interface FlaggedQuestion {
@@ -183,7 +183,7 @@ export interface EphemeralBody {
   count?: number
   datasources?: number[]
   datasource_folders?: number[]
-  topic?: string
+  topics?: string[]
   wrong_only?: boolean
   flagged_only?: boolean
   filter_combinator?: 'and' | 'or'

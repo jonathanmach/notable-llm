@@ -7,9 +7,9 @@ Personal quiz app running on a Raspberry Pi. Single user, no authentication. The
 | Layer | Tech |
 |---|---|
 | Backend | Go, Chi router, GORM, SQLite |
-| Frontend | React 19, TypeScript, Vite, Tailwind CSS v4, React Query v5, React Router v6 |
+| Frontend | Vue 3 (`<script setup>`), TypeScript, Vite, Tailwind CSS v4, TanStack Vue Query v5, Vue Router 4 |
 | DB | SQLite at `data/quiz.db` (relative to project root) |
-| Prod | Single Docker container: Go binary serves the API + embedded React build on port 8090 |
+| Prod | Single Docker container: Go binary serves the API + embedded Vue build on port 8090 |
 
 ## Project Layout
 
@@ -31,10 +31,12 @@ quiz-app/
 ├── frontend/
 │   ├── src/
 │   │   ├── api/client.ts     # All typed fetch wrappers + TS interfaces
-│   │   ├── App.tsx           # Routes
-│   │   ├── pages/            # One component per route
-│   │   ├── components/       # Shared UI (QuizBuilder, ChoiceCard, ProgressBar)
-│   │   └── hooks/            # useTheme, useSwipe
+│   │   ├── router.ts         # Routes (lazy-loaded pages)
+│   │   ├── style.css         # Design tokens (light + dark) and component classes
+│   │   ├── pages/            # One *Page.vue per route
+│   │   ├── components/       # Shared UI (FormattedText, ActionMenu, ReportSections…)
+│   │   ├── composables/      # useTheme, useSwipe
+│   │   └── lib/              # Pure helpers (tree, colors, format, lastQuiz)
 │   └── vite.config.ts        # Proxies /api → http://localhost:8090
 └── data/
     ├── quiz.db               # SQLite database (gitignored)
@@ -73,7 +75,7 @@ POST   /api/folders/{fid}/datasources/import   body: {name, description, file_pa
 DELETE /api/datasources/{id}
 
 # Questions (for quiz/attempt creation UI)
-GET    /api/questions?datasource=&topic=&wrong_only=&flagged_only=&filter_combinator=and|or&limit=
+GET    /api/questions?datasource=&topic=(repeatable)&wrong_only=&flagged_only=&filter_combinator=and|or&limit=
 GET    /api/topics?datasource=
 
 # Saved Quizzes
@@ -108,13 +110,14 @@ PATCH  /api/attempts/{id}/complete
 
 ## Frontend Conventions
 
-- **State**: React Query for all server state. Local `useState` only for transient UI (current question index, pending choice, collapsed sections).
-- **Styling**: Tailwind CSS v4 via `@tailwindcss/vite` plugin. Dark mode uses the `dark:` variant; toggled by adding/removing the `dark` class on `<html>`. No `tailwind.config.js` — config lives in `src/index.css`.
-- **Theme**: `useTheme` hook reads/writes `localStorage` key `theme` (`light | dark | system`). `App.tsx` calls it at the top to keep the class in sync.
-- **API calls**: all go through `src/api/client.ts`. Add new endpoints there alongside their TypeScript types. Never use raw `fetch` in components.
-- **No auth**: no tokens, no login, no user IDs. Every API call is unauthenticated.
-- **Icons**: lucide-react only.
-- **React Rules of Hooks**: all hooks must be called before any conditional early return. This is especially important in `QuizSession.tsx` which has an early loading guard — hooks like `useSwipe` must come before `if (isLoading || !data) return`.
+- **Design**: "Index Card" style from the Quiz App Redesign canvas: grey desk, white ruled cards with a red header rule, Figtree body, Kalam for handwritten marks, highlighter yellow for topics. Every colour is a CSS variable in `src/style.css`; the dark "night desk" theme only redefines those variables under `.dark`. Use the token utilities (`bg-card`, `text-muted`, `text-accent`, `bg-hl`…) and component classes (`.card`, `.card-head`, `.btn btn-primary`, `.icon-btn`, `.hand`…). Never hard-code colours in templates.
+- **State**: TanStack Vue Query for all server state. Query keys may contain refs/computeds (e.g. `['analytics', fid]`). Local `ref` only for transient UI.
+- **Theme**: `useTheme` (shared ref) reads/writes `localStorage` key `quiz-theme` (`light | dark | system`) and toggles `dark` on `<html>`. `index.html` applies it before first paint.
+- **API calls**: all go through `src/api/client.ts`. Never use raw `fetch` in components.
+- **No auth**: no tokens, no login, no user IDs.
+- **Icons**: lucide-vue-next only.
+- **Fonts**: self-hosted via `@fontsource` (works offline on the LAN).
+- **Accessibility**: real `<button>`/`<a>` elements, 44px touch targets, `aria-pressed` on toggle-like buttons, `aria-label` on icon-only buttons.
 
 ## Backend Conventions
 
@@ -172,11 +175,11 @@ npm run dev
 ```bash
 docker compose up --build
 # Single container on port 8090.
-# React build is copied to static/ inside the container; Go binary serves it.
+# Vue build is copied to static/ inside the container; Go binary serves it.
 # DB persisted via volume mount ./data:/data
 ```
 
-The Dockerfile builds the React app, copies the dist to `static/`, then builds the Go binary. The backend detects a `static/` dir next to the binary and serves it as the SPA root.
+The Dockerfile builds the Vue app, copies the dist to `static/`, then builds the Go binary. The backend detects a `static/` dir next to the binary and serves it as the SPA root.
 
 ## Key Constraints
 

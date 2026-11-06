@@ -79,7 +79,9 @@ func createAttempt(folderID uint, quizID *uint, mode string, qids []uint) (*mode
 // PlayQuiz starts a new attempt from a saved quiz in canonical order.
 func PlayQuiz(w http.ResponseWriter, r *http.Request) {
 	quizID, _ := strconv.Atoi(chi.URLParam(r, "id"))
-	var body struct{ Mode string `json:"mode"` }
+	var body struct {
+		Mode string `json:"mode"`
+	}
 	json.NewDecoder(r.Body).Decode(&body)
 
 	var quiz models.Quiz
@@ -112,7 +114,9 @@ func PlayQuiz(w http.ResponseWriter, r *http.Request) {
 // RetakeQuiz creates a new attempt with the same questions shuffled.
 func RetakeQuiz(w http.ResponseWriter, r *http.Request) {
 	quizID, _ := strconv.Atoi(chi.URLParam(r, "id"))
-	var body struct{ Mode string `json:"mode"` }
+	var body struct {
+		Mode string `json:"mode"`
+	}
 	json.NewDecoder(r.Body).Decode(&body)
 
 	var quiz models.Quiz
@@ -150,15 +154,16 @@ func RetakeQuiz(w http.ResponseWriter, r *http.Request) {
 func StartEphemeralAttempt(w http.ResponseWriter, r *http.Request) {
 	folderID, _ := strconv.Atoi(chi.URLParam(r, "fid"))
 	var body struct {
-		Mode        string `json:"mode"`
-		QuestionIDs []uint `json:"question_ids"`
-		Count       int    `json:"count"`
-		Datasources       []uint `json:"datasources"`
-		DatasourceFolders []uint `json:"datasource_folders"`
-		Topic             string `json:"topic"`
-		WrongOnly   bool   `json:"wrong_only"`
-		FlaggedOnly bool   `json:"flagged_only"`
-		FilterCombinator string `json:"filter_combinator"`
+		Mode              string   `json:"mode"`
+		QuestionIDs       []uint   `json:"question_ids"`
+		Count             int      `json:"count"`
+		Datasources       []uint   `json:"datasources"`
+		DatasourceFolders []uint   `json:"datasource_folders"`
+		Topic             string   `json:"topic"`
+		Topics            []string `json:"topics"`
+		WrongOnly         bool     `json:"wrong_only"`
+		FlaggedOnly       bool     `json:"flagged_only"`
+		FilterCombinator  string   `json:"filter_combinator"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		http.Error(w, "bad request", http.StatusBadRequest)
@@ -174,9 +179,14 @@ func StartEphemeralAttempt(w http.ResponseWriter, r *http.Request) {
 		datasources = append(datasources, expandDataSourceFolders(ids)...)
 	}
 
+	topics := body.Topics
+	if body.Topic != "" {
+		topics = append(topics, body.Topic)
+	}
+
 	qids := body.QuestionIDs
 	if len(qids) == 0 {
-		qids = selectRandomQuestions(uint(folderID), body.Count, datasources, body.Topic, body.WrongOnly, body.FlaggedOnly, body.FilterCombinator)
+		qids = selectRandomQuestions(uint(folderID), body.Count, datasources, topics, body.WrongOnly, body.FlaggedOnly, body.FilterCombinator)
 	}
 	if len(qids) == 0 {
 		http.Error(w, "no questions available", http.StatusBadRequest)
@@ -194,7 +204,7 @@ func StartEphemeralAttempt(w http.ResponseWriter, r *http.Request) {
 // selectRandomQuestions returns up to `count` question IDs for a folder, with
 // questions without recorded answers ordered before previously answered
 // questions and random ordering within each group.
-func selectRandomQuestions(folderID uint, count int, datasources []uint, topic string, wrongOnly bool, flaggedOnly bool, combinator string) []uint {
+func selectRandomQuestions(folderID uint, count int, datasources []uint, topics []string, wrongOnly bool, flaggedOnly bool, combinator string) []uint {
 	if count == 0 {
 		count = 10
 	}
@@ -207,8 +217,8 @@ func selectRandomQuestions(folderID uint, count int, datasources []uint, topic s
 	if len(datasources) > 0 {
 		q = q.Where("questions.data_source_id IN ?", datasources)
 	}
-	if topic != "" {
-		q = q.Where("questions.topic = ?", topic)
+	if len(topics) > 0 {
+		q = q.Where("questions.topic IN ?", topics)
 	}
 	wrongSQL := `questions.id IN (
 		SELECT DISTINCT r.question_id FROM responses r WHERE r.is_correct = 0
@@ -232,7 +242,7 @@ func selectRandomQuestions(folderID uint, count int, datasources []uint, topic s
 	// shuffles within each group so the same unseen set isn't always first.
 	q = q.Order(`(questions.id IN (SELECT DISTINCT question_id FROM responses)) ASC`).
 		Order("RANDOM()")
-	
+
 	if count > 0 {
 		q = q.Limit(count)
 	}

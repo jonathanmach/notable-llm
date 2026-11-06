@@ -1,0 +1,7 @@
+**/node_modules
+frontend/node_modules.root-owned
+frontend/dist
+backend/static
+backend/quiz-app
+data
+.git

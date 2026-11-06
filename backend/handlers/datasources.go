@@ -125,7 +125,13 @@ func ListQuestions(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	dsIDs := parseIDList(q.Get("datasource"))
 	dsFolderIDs := parseIDList(q.Get("datasource_folder"))
-	topic := q.Get("topic")
+	// topic may repeat (?topic=A&topic=B) to match any of several topics.
+	var topics []string
+	for _, t := range q["topic"] {
+		if t != "" {
+			topics = append(topics, t)
+		}
+	}
 	wrongOnly := q.Get("wrong_only") == "true"
 	flaggedOnly := q.Get("flagged_only") == "true"
 	folder := q.Get("folder")
@@ -148,8 +154,8 @@ func ListQuestions(w http.ResponseWriter, r *http.Request) {
 	if folder != "" {
 		tx = tx.Where(`data_source_id IN (SELECT id FROM data_sources WHERE folder_id = ?)`, folder)
 	}
-	if topic != "" {
-		tx = tx.Where("topic = ?", topic)
+	if len(topics) > 0 {
+		tx = tx.Where("topic IN ?", topics)
 	}
 	wrongSQL := `id IN (
 		SELECT question_id FROM responses WHERE is_correct = 0

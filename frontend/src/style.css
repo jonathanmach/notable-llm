@@ -1,0 +1,320 @@
+@import "tailwindcss";
+@import "@fontsource-variable/figtree";
+@import "@fontsource/kalam/400.css";
+@import "@fontsource/kalam/700.css";
+
+/* Class-based dark mode, toggled on <html> by useTheme */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * Index Card design tokens. Every colour in the app comes from these, so the
+ * dark "night desk" variant only has to redefine them.
+ */
+:root {
+  --desk: #E4E8EE;          /* page background: the desk */
+  --card: #FFFFFF;          /* index cards */
+  --card-sunk: #F7F8FA;     /* inputs, wells */
+  --ink: #1F2328;
+  --muted: #5B6470;
+  --line: #C5CCD6;          /* card under-edge, control borders */
+  --hair: #E4E8EE;          /* row dividers inside cards */
+  --rule: #D94848;          /* red header rule */
+  --ruled: rgba(36, 69, 194, 0.09); /* blue ruled lines, kept faint */
+  --grid: #E9EEF6;          /* graph paper */
+  --accent: #2445C2;
+  --accent-hover: #1A3190;
+  --on-accent: #FFFFFF;
+  --on-accent-muted: #D6DEFA;
+  --accent-soft: #E3E9FB;
+  --pen-red: #C23A3A;       /* handwritten red marks */
+  --red-soft: #FDE3E3;
+  --pen-green: #1E7A4C;
+  --mint: #BFE3D0;
+  --hl: #FFE75A;            /* highlighter */
+  --hl-soft: #FFF3A6;
+  --hl-edge: #E6CC2E;
+  --sticky: #FFF3A6;
+  --sticky-ink: #1F2328;
+  --track: #A9B2BF;
+  --box: #7A8390;
+  --bar-bg: #F1F3F6;
+  --shadow: rgba(31, 35, 40, 0.10);
+  --shadow-strong: rgba(31, 35, 40, 0.18);
+  color-scheme: light;
+}
+
+.dark {
+  --desk: #14171C;
+  --card: #1F242C;
+  --card-sunk: #181C22;
+  --ink: #E8EBF0;
+  --muted: #A1AAB6;
+  --line: #353C47;
+  --hair: #2B313B;
+  --rule: #E06A6A;
+  --ruled: rgba(138, 162, 255, 0.09);
+  --grid: #272D37;
+  --accent: #8AA2FF;
+  --accent-hover: #A9BBFF;
+  --on-accent: #10131A;
+  --on-accent-muted: #2A3459;
+  --accent-soft: #27304C;
+  --pen-red: #FF8A8A;
+  --red-soft: #3A2226;
+  --pen-green: #5ED3A5;
+  --mint: rgba(94, 211, 165, 0.24);
+  --hl: rgba(255, 231, 90, 0.30);
+  --hl-soft: rgba(255, 231, 90, 0.16);
+  --hl-edge: #8C7A1C;
+  --sticky: #3A3522;
+  --sticky-ink: #F3EBC8;
+  --track: #4A5260;
+  --box: #8A93A0;
+  --bar-bg: #2A303A;
+  --shadow: rgba(0, 0, 0, 0.40);
+  --shadow-strong: rgba(0, 0, 0, 0.55);
+  color-scheme: dark;
+}
+
+@theme inline {
+  --font-sans: 'Figtree Variable', 'Figtree', system-ui, sans-serif;
+  --font-hand: 'Kalam', 'Comic Neue', cursive;
+
+  --color-desk: var(--desk);
+  --color-card: var(--card);
+  --color-card-sunk: var(--card-sunk);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-hair: var(--hair);
+  --color-rule: var(--rule);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-on-accent: var(--on-accent);
+  --color-on-accent-muted: var(--on-accent-muted);
+  --color-accent-soft: var(--accent-soft);
+  --color-pen-red: var(--pen-red);
+  --color-red-soft: var(--red-soft);
+  --color-pen-green: var(--pen-green);
+  --color-mint: var(--mint);
+  --color-hl: var(--hl);
+  --color-hl-soft: var(--hl-soft);
+  --color-hl-edge: var(--hl-edge);
+  --color-sticky: var(--sticky);
+  --color-sticky-ink: var(--sticky-ink);
+  --color-bar-bg: var(--bar-bg);
+}
+
+/* Element defaults live in the base layer so component classes and utilities win. */
+@layer base {
+  * { box-sizing: border-box; }
+
+  html, body { background: var(--desk); }
+
+  body {
+    margin: 0;
+    font-family: var(--font-sans);
+    color: var(--ink);
+    -webkit-font-smoothing: antialiased;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  #app { min-height: 100svh; }
+
+  a { color: var(--accent); }
+  a:hover { color: var(--accent-hover); }
+
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  button { font-family: inherit; color: inherit; }
+  button:not(:disabled) { cursor: pointer; }
+}
+
+@layer components {
+  /* Page column: phone-first, a little wider on tablets/desktop */
+  .page {
+    width: 100%;
+    max-width: 560px;
+    margin: 0 auto;
+    padding: 20px 20px 32px;
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+  }
+
+  /* ── Cards ─────────────────────────────────────── */
+  .card {
+    background: var(--card);
+    border-radius: 8px;
+    box-shadow: 0 1px 0 var(--line);
+  }
+  .card-lift {
+    box-shadow: 0 1px 0 var(--line), 0 12px 26px var(--shadow);
+  }
+  /* A pile of cards: two offset cards peeking out underneath */
+  .card-stack {
+    box-shadow:
+      0 1px 0 var(--line),
+      5px 5px 0 -1px var(--card), 5px 5px 0 0 var(--line),
+      10px 10px 0 -1px var(--card), 10px 10px 0 0 var(--line);
+  }
+  /* Header strip with the red rule underneath, like an index card */
+  .card-head {
+    min-height: 50px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    border-bottom: 2px solid var(--rule);
+    font-size: 18px;
+    font-weight: 800;
+    margin: 0;
+  }
+  .ruled {
+    background-image: repeating-linear-gradient(
+      to bottom, transparent 0, transparent 31px, var(--ruled) 31px, var(--ruled) 32px
+    );
+  }
+  .graph-paper {
+    background-image:
+      linear-gradient(var(--grid) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+    background-size: 16px 16px;
+  }
+  .sticky-note {
+    background: var(--sticky);
+    color: var(--sticky-ink);
+    box-shadow: 0 8px 18px var(--shadow);
+  }
+  /* Notebook tab sticking out of the top of a card */
+  .nb-tab {
+    position: absolute;
+    top: 0;
+    right: 20px;
+    z-index: 1;
+    padding: 5px 14px;
+    border-radius: 6px;
+    box-shadow: 0 2px 4px var(--shadow-strong);
+    font-size: 14px;
+    font-weight: 800;
+    line-height: 1.2;
+  }
+
+  /* ── Text helpers ──────────────────────────────── */
+  .hand { font-family: var(--font-hand); }
+  .muted { color: var(--muted); }
+  .hl-mark {
+    background: var(--hl);
+    padding: 0 4px;
+    margin-left: -4px;
+    border-radius: 3px;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+  }
+  .section-title { margin: 0; font-size: 20px; font-weight: 800; }
+
+  /* ── Buttons ───────────────────────────────────── */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 52px;
+    padding: 0 18px;
+    border-radius: 10px;
+    border: none;
+    font-size: 16px;
+    font-weight: 700;
+    text-decoration: none;
+    transition: background-color 0.15s, color 0.15s, border-color 0.15s, opacity 0.15s;
+  }
+  .btn:disabled { opacity: 0.5; }
+  .btn-primary { background: var(--accent); color: var(--on-accent); }
+  .btn-primary:hover:not(:disabled) { background: var(--accent-hover); color: var(--on-accent); }
+  .btn-outline {
+    background: var(--card);
+    color: var(--ink);
+    border: 1.5px solid var(--ink);
+  }
+  .btn-outline:hover:not(:disabled) { background: var(--card-sunk); color: var(--ink); }
+  .btn-danger { background: var(--pen-red); color: var(--card); }
+  .btn-sm {
+    min-height: 44px;
+    padding: 0 14px;
+    font-size: 15px;
+    font-weight: 600;
+    border-radius: 10px;
+    background: var(--card);
+    color: var(--ink);
+    border: 1px solid var(--line);
+  }
+  .btn-sm:hover:not(:disabled) { border-color: var(--muted); color: var(--ink); }
+  .btn-text {
+    min-height: 44px;
+    padding: 0 8px;
+    border: none;
+    background: transparent;
+    color: var(--accent);
+    font-size: 15px;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .btn-text:hover:not(:disabled) { color: var(--accent-hover); }
+  .icon-btn {
+    width: 44px;
+    height: 44px;
+    flex-shrink: 0;
+    border-radius: 12px;
+    border: 1px solid var(--line);
+    background: var(--card);
+    color: var(--ink);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .icon-btn:hover:not(:disabled) { border-color: var(--muted); color: var(--ink); }
+  .icon-btn:disabled { opacity: 0.4; }
+  .icon-btn-bare {
+    width: 44px;
+    height: 44px;
+    flex-shrink: 0;
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 10px;
+  }
+  .icon-btn-bare:hover { color: var(--ink); }
+
+  /* ── Form fields ───────────────────────────────── */
+  .field-label {
+    display: block;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--muted);
+    margin-bottom: 6px;
+  }
+  .input {
+    width: 100%;
+    min-height: 46px;
+    padding: 0 12px;
+    border-radius: 8px;
+    border: 1.5px solid var(--line);
+    background: var(--card-sunk);
+    color: var(--ink);
+    font-family: inherit;
+    font-size: 16px;
+  }
+  .input::placeholder { color: var(--muted); opacity: 0.8; }
+  .input:focus { outline: none; border-color: var(--accent); }
+
+  /* List rows inside a card */
+  .row-divider + .row-divider { border-top: 1px solid var(--hair); }
+}
