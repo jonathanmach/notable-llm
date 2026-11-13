@@ -9,10 +9,13 @@ import (
 	"path/filepath"
 	"quiz-app/backend/db"
 	"quiz-app/backend/handlers"
+	"quiz-app/backend/services"
+	"quiz-app/backend/store"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/go-chi/cors"
+	"gorm.io/gorm"
 )
 
 func main() {
@@ -25,18 +28,34 @@ func main() {
 		port = "8090"
 	}
 
-	db.Init(dbPath)
+	gdb, err := db.Open(dbPath)
+	if err != nil {
+		log.Fatal(err)
+	}
+	api := newApp(gdb)
 
 	staticDir := filepath.Join(filepath.Dir(os.Args[0]), "static")
-	r := newRouter(staticDir, true)
+	r := newRouter(api, staticDir, true)
 
 	fmt.Printf("Quiz API listening on :%s\n", port)
 	log.Fatal(http.ListenAndServe(":"+port, r))
 }
 
+// newApp wires the layers together: database → store → services → REST
+// handlers. Each layer gets what it needs passed in; nothing reaches for a
+// global. Tests call this with their own temporary database.
+func newApp(gdb *gorm.DB) *handlers.API {
+	db.DB = gdb // for handlers not yet moved to the store layer
+
+	st := store.New(gdb)
+	return handlers.New(handlers.Services{
+		Notebooks: services.NewNotebooks(st),
+	})
+}
+
 // newRouter builds the HTTP router: middleware, the frontend (when staticDir
 // exists) and the /api routes. Tests call it directly with logging off.
-func newRouter(staticDir string, logRequests bool) http.Handler {
+func newRouter(api *handlers.API, staticDir string, logRequests bool) http.Handler {
 	r := chi.NewRouter()
 	if logRequests {
 		r.Use(middleware.Logger)
@@ -70,56 +89,7 @@ func newRouter(staticDir string, logRequests bool) http.Handler {
 		})
 	}
 
-	r.Route("/api", func(r chi.Router) {
-		// Folders
-		r.Get("/folders", handlers.ListFolders)
-		r.Post("/folders", handlers.CreateFolder)
-		r.Put("/folders/{id}", handlers.UpdateFolder)
-		r.Delete("/folders/{id}", handlers.DeleteFolder)
-		r.Get("/folders/{id}/analytics", handlers.GetFolderAnalytics)
-
-		// Data sources (folder-scoped)
-		r.Get("/folders/{fid}/datasources", handlers.ListDataSources)
-		r.Post("/folders/{fid}/datasources/import", handlers.ImportDataSource)
-		r.Patch("/datasources/{id}", handlers.UpdateDataSource)
-		r.Delete("/datasources/{id}", handlers.DeleteDataSource)
-
-		// Data source folders (nested groups within a top-level folder)
-		r.Get("/folders/{fid}/datasource-folders", handlers.ListDataSourceFolders)
-		r.Post("/folders/{fid}/datasource-folders", handlers.CreateDataSourceFolder)
-		r.Patch("/datasource-folders/{id}", handlers.UpdateDataSourceFolder)
-		r.Delete("/datasource-folders/{id}", handlers.DeleteDataSourceFolder)
-
-		// Questions + topics (for quiz/attempt creation)
-		r.Get("/questions", handlers.ListQuestions)
-		r.Get("/topics", handlers.ListTopics)
-
-		// Saved quizzes
-		r.Get("/folders/{fid}/quizzes", handlers.ListQuizzes)
-		r.Post("/folders/{fid}/quizzes", handlers.CreateQuiz)
-		r.Delete("/quizzes/{id}", handlers.DeleteQuiz)
-		r.Get("/quizzes/{id}", handlers.GetQuizWithQuestions)
-
-		// Play / retake saved quizzes → creates an Attempt
-		r.Post("/quizzes/{id}/play", handlers.PlayQuiz)
-		r.Post("/quizzes/{id}/retake", handlers.RetakeQuiz)
-
-		// Ephemeral attempt
-		r.Post("/folders/{fid}/attempts", handlers.StartEphemeralAttempt)
-
-		// In-progress attempts for a folder (resume list)
-		r.Get("/folders/{fid}/attempts/active", handlers.ListActiveAttempts)
-
-		// Attempt detail + submit
-		r.Get("/attempts/{id}", handlers.GetAttempt)
-		r.Delete("/attempts/{id}", handlers.DeleteAttempt)
-		r.Post("/attempts/{id}/responses", handlers.SubmitResponse)
-		r.Patch("/attempts/{id}/complete", handlers.CompleteAttempt)
-
-		// Flagged questions (attempt-scoped)
-		r.Post("/attempts/{aid}/flagged-questions", handlers.CreateFlag)
-		r.Delete("/attempts/{aid}/flagged-questions/{qid}", handlers.DeleteFlag)
-	})
+	r.Route("/api", api.Routes)
 
 	return r
 }

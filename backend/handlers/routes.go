@@ -1,0 +1,55 @@
+package handlers
+
+import "github.com/go-chi/chi/v5"
+
+// Routes registers every /api endpoint on r.
+func (a *API) Routes(r chi.Router) {
+	// Notebooks
+	r.Get("/folders", a.ListFolders)
+	r.Post("/folders", a.CreateFolder)
+	r.Put("/folders/{id}", a.UpdateFolder)
+	r.Delete("/folders/{id}", a.DeleteFolder)
+	r.Get("/folders/{id}/analytics", GetFolderAnalytics)
+
+	// Sources (notebook-scoped)
+	r.Get("/folders/{fid}/datasources", ListDataSources)
+	r.Post("/folders/{fid}/datasources/import", ImportDataSource)
+	r.Patch("/datasources/{id}", UpdateDataSource)
+	r.Delete("/datasources/{id}", DeleteDataSource)
+
+	// Groups (nested containers for sources within a notebook)
+	r.Get("/folders/{fid}/datasource-folders", ListDataSourceFolders)
+	r.Post("/folders/{fid}/datasource-folders", CreateDataSourceFolder)
+	r.Patch("/datasource-folders/{id}", UpdateDataSourceFolder)
+	r.Delete("/datasource-folders/{id}", DeleteDataSourceFolder)
+
+	// Questions + topics (for quiz/attempt creation)
+	r.Get("/questions", ListQuestions)
+	r.Get("/topics", ListTopics)
+
+	// Saved quizzes
+	r.Get("/folders/{fid}/quizzes", ListQuizzes)
+	r.Post("/folders/{fid}/quizzes", CreateQuiz)
+	r.Delete("/quizzes/{id}", DeleteQuiz)
+	r.Get("/quizzes/{id}", GetQuizWithQuestions)
+
+	// Play / retake saved quizzes → creates an Attempt
+	r.Post("/quizzes/{id}/play", PlayQuiz)
+	r.Post("/quizzes/{id}/retake", RetakeQuiz)
+
+	// Ephemeral attempt
+	r.Post("/folders/{fid}/attempts", StartEphemeralAttempt)
+
+	// In-progress attempts for a notebook (resume list)
+	r.Get("/folders/{fid}/attempts/active", ListActiveAttempts)
+
+	// Attempt detail + submit
+	r.Get("/attempts/{id}", GetAttempt)
+	r.Delete("/attempts/{id}", DeleteAttempt)
+	r.Post("/attempts/{id}/responses", SubmitResponse)
+	r.Patch("/attempts/{id}/complete", CompleteAttempt)
+
+	// Flagged questions (attempt-scoped)
+	r.Post("/attempts/{aid}/flagged-questions", CreateFlag)
+	r.Delete("/attempts/{aid}/flagged-questions/{qid}", DeleteFlag)
+}

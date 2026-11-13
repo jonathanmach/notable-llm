@@ -29,13 +29,16 @@ type api struct {
 func newAPI(t *testing.T) *api {
 	t.Helper()
 	dir := t.TempDir()
-	db.Init(filepath.Join(dir, "test.db"))
+	gdb, err := db.Open(filepath.Join(dir, "test.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
 	t.Cleanup(func() {
-		if sqlDB, err := db.DB.DB(); err == nil {
+		if sqlDB, err := gdb.DB(); err == nil {
 			sqlDB.Close()
 		}
 	})
-	return &api{t: t, srv: newRouter(filepath.Join(dir, "no-static"), false), dir: dir}
+	return &api{t: t, srv: newRouter(newApp(gdb), filepath.Join(dir, "no-static"), false), dir: dir}
 }
 
 // do sends a request and returns the status code and raw body.

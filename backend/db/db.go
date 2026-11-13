@@ -1,7 +1,7 @@
 package db
 
 import (
-	"log"
+	"fmt"
 	"quiz-app/backend/models"
 
 	"gorm.io/driver/sqlite"
@@ -9,25 +9,28 @@ import (
 	"gorm.io/gorm/logger"
 )
 
+// DB is the shared connection used by handlers that haven't moved to the
+// store layer yet. It goes away once every handler has.
 var DB *gorm.DB
 
-func Init(dsn string) {
-	var err error
-	DB, err = gorm.Open(sqlite.Open(dsn), &gorm.Config{
+// Open connects to the SQLite database at dsn, enables WAL and foreign keys,
+// and migrates the schema.
+func Open(dsn string) (*gorm.DB, error) {
+	gdb, err := gorm.Open(sqlite.Open(dsn), &gorm.Config{
 		Logger: logger.Default.LogMode(logger.Silent),
 	})
 	if err != nil {
-		log.Fatalf("failed to connect to database: %v", err)
+		return nil, fmt.Errorf("connect to database: %w", err)
 	}
 
-	sqlDB, err := DB.DB()
+	sqlDB, err := gdb.DB()
 	if err != nil {
-		log.Fatalf("failed to get sql.DB: %v", err)
+		return nil, fmt.Errorf("get sql.DB: %w", err)
 	}
 	sqlDB.Exec("PRAGMA journal_mode=WAL;")
 	sqlDB.Exec("PRAGMA foreign_keys=ON;")
 
-	if err := DB.AutoMigrate(
+	if err := gdb.AutoMigrate(
 		&models.DataSource{},
 		&models.DataSourceFolder{},
 		&models.Question{},
@@ -40,6 +43,7 @@ func Init(dsn string) {
 		&models.Response{},
 		&models.FlaggedQuestion{},
 	); err != nil {
-		log.Fatalf("migration failed: %v", err)
+		return nil, fmt.Errorf("migrate: %w", err)
 	}
+	return gdb, nil
 }
