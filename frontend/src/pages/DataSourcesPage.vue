@@ -192,7 +192,7 @@ const panelName = computed(() => {
     <div class="flex items-center gap-3">
       <BackButton :to="`/folders/${fid}`" label="Back to notebook" />
       <div class="flex flex-col min-w-0">
-        <h1 class="m-0 text-[26px] font-extrabold tracking-tight leading-tight">Dividers</h1>
+        <h1 class="m-0 text-[26px] font-extrabold tracking-tight leading-tight">Sources</h1>
         <span class="text-sm muted truncate">{{ notebook?.name }}</span>
       </div>
     </div>
@@ -341,7 +341,7 @@ const panelName = computed(() => {
     </div>
 
     <div v-else-if="!isLoading && !panel" class="text-center py-10 flex flex-col items-center gap-2">
-      <p class="hand text-2xl m-0">No dividers yet.</p>
+      <p class="hand text-2xl m-0">No sources yet.</p>
       <p class="m-0 muted">Import a JSON question bank to fill this notebook.</p>
     </div>
   </main>

@@ -292,7 +292,7 @@ const sourceBar = (groupId: number | null) => (groupId == null ? 'var(--rule)' :
     <!-- Sources -->
     <section class="flex flex-col gap-3">
       <div class="flex justify-between items-center">
-        <h2 class="section-title">Dividers</h2>
+        <h2 class="section-title">Sources</h2>
         <RouterLink :to="`/folders/${fid}/datasources?import=1`" class="btn-sm inline-flex items-center no-underline">Import source</RouterLink>
       </div>
       <p v-if="!sources.length" class="m-0 text-[15px] muted">No sources yet. Import a JSON question bank to start.</p>
