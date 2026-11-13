@@ -20,6 +20,7 @@ type Services struct {
 	Groups    *services.Groups
 	Sources   *services.Sources
 	Questions *services.Questions
+	Quizzes   *services.Quizzes
 }
 
 // API holds the services that the HTTP handlers call.
@@ -28,10 +29,11 @@ type API struct {
 	groups    *services.Groups
 	sources   *services.Sources
 	questions *services.Questions
+	quizzes   *services.Quizzes
 }
 
 func New(s Services) *API {
-	return &API{notebooks: s.Notebooks, groups: s.Groups, sources: s.Sources, questions: s.Questions}
+	return &API{notebooks: s.Notebooks, groups: s.Groups, sources: s.Sources, questions: s.Questions, quizzes: s.Quizzes}
 }
 
 func jsonOK(w http.ResponseWriter, v any) {

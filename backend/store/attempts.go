@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"errors"
 	"quiz-app/backend/models"
 
 	"gorm.io/gorm"
@@ -31,4 +32,19 @@ func (s *AttemptStore) Delete(ctx context.Context, ids []uint) error {
 		}
 	}
 	return db.Where("id IN ?", ids).Delete(&models.Attempt{}).Error
+}
+
+// LastCompletedForQuiz returns the most recently completed attempt of a saved
+// quiz, or ErrNotFound if it was never completed.
+func (s *AttemptStore) LastCompletedForQuiz(ctx context.Context, quizID uint) (*models.Attempt, error) {
+	var a models.Attempt
+	err := s.db.WithContext(ctx).Where("quiz_id = ? AND completed_at IS NOT NULL", quizID).
+		Order("completed_at desc").First(&a).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &a, nil
 }

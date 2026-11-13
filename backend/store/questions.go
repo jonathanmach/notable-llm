@@ -96,3 +96,11 @@ func (s *QuestionStore) Topics(ctx context.Context, sourceIDs []uint) ([]string,
 	err := tx.Pluck("topic", &topics).Error
 	return topics, err
 }
+
+// WithChoices loads the given questions with their choices, in no particular
+// order. Ids that don't exist are skipped.
+func (s *QuestionStore) WithChoices(ctx context.Context, ids []uint) ([]models.Question, error) {
+	var out []models.Question
+	err := s.db.WithContext(ctx).Preload("Choices").Where("id IN ?", ids).Find(&out).Error
+	return out, err
+}

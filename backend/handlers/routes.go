@@ -28,10 +28,10 @@ func (a *API) Routes(r chi.Router) {
 	r.Get("/topics", a.ListTopics)
 
 	// Saved quizzes
-	r.Get("/folders/{fid}/quizzes", ListQuizzes)
-	r.Post("/folders/{fid}/quizzes", CreateQuiz)
-	r.Delete("/quizzes/{id}", DeleteQuiz)
-	r.Get("/quizzes/{id}", GetQuizWithQuestions)
+	r.Get("/folders/{fid}/quizzes", a.ListQuizzes)
+	r.Post("/folders/{fid}/quizzes", a.CreateQuiz)
+	r.Delete("/quizzes/{id}", a.DeleteQuiz)
+	r.Get("/quizzes/{id}", a.GetQuizWithQuestions)
 
 	// Play / retake saved quizzes → creates an Attempt
 	r.Post("/quizzes/{id}/play", PlayQuiz)
