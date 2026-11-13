@@ -9,10 +9,6 @@ import (
 	"gorm.io/gorm/logger"
 )
 
-// DB is the shared connection used by handlers that haven't moved to the
-// store layer yet. It goes away once every handler has.
-var DB *gorm.DB
-
 // Open connects to the SQLite database at dsn, enables WAL and foreign keys,
 // and migrates the schema.
 func Open(dsn string) (*gorm.DB, error) {

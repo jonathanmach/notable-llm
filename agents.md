@@ -16,18 +16,21 @@ Personal quiz app running on a Raspberry Pi. Single user, no authentication. The
 ```
 quiz-app/
 ├── backend/
-│   ├── main.go               # Chi router, port env var (default 8090)
-│   ├── db/db.go              # GORM init + auto-migrate
-│   ├── models/models.go      # All GORM structs
-│   ├── handlers/             # One file per domain
-│   │   ├── folders.go
-│   │   ├── datasources.go    # also owns ListQuestions, ListTopics
-│   │   ├── quizzes.go
-│   │   ├── attempts.go       # also owns SubmitResponse, CompleteAttempt
-│   │   ├── analytics.go
-│   │   └── helpers.go        # jsonOK helper
-│   └── services/
-│       └── importer.go       # JSON → Question+Choice rows
+│   ├── main.go               # wiring: db.Open → store → services → handlers; router; port env var (default 8090)
+│   ├── api_test.go           # HTTP tests for every endpoint (real router + temp SQLite)
+│   ├── db/db.go              # db.Open: connect, pragmas, auto-migrate
+│   ├── models/models.go      # GORM structs, shared by all layers
+│   ├── opt/opt.go            # opt.Field[T]: "not sent" vs "sent as null" for partial updates
+│   ├── handlers/             # REST layer: parse request → one service call → JSON
+│   │   ├── api.go            # API struct, writeError (domain error → status), decode, idParam
+│   │   ├── routes.go         # every /api route
+│   │   └── <domain>.go       # folders, datasource_folders, datasources, quizzes, attempts, flagged, analytics
+│   ├── services/             # rules: validation, defaults, orchestration; one service per domain
+│   │   ├── errors.go         # ErrNotFound, *ValidationError, *ConflictError
+│   │   └── <domain>.go       # notebooks, groups, sources (incl. import), questions, quizzes, attempts, analytics
+│   └── store/                # repository layer: all GORM queries, no rules
+│       ├── store.go          # Store{Folders, Groups, …} + InTx for transactions
+│       └── <table group>.go
 ├── frontend/
 │   ├── src/
 │   │   ├── api/client.ts     # All typed fetch wrappers + TS interfaces
@@ -121,10 +124,13 @@ PATCH  /api/attempts/{id}/complete
 
 ## Backend Conventions
 
-- **Error handling**: handlers return early with `http.Error(w, msg, code)`. No panic. GORM errors for "not found" use `.Error`.
-- **JSON responses**: always via `jsonOK(w, payload)` from `handlers/helpers.go`.
-- **GORM**: use `db.DB` (package-level singleton). Auto-migrate runs in `db.Init`. Add new models to the `AutoMigrate` call in `db/db.go`.
-- **No transactions** currently — for multi-step writes, create records sequentially and handle errors individually.
+- **Layers**: `handlers` → `services` → `store`. Handlers do HTTP only and never import `store`, `db` or GORM. Services hold the rules and never import `net/http` or GORM. Stores hold every query and no rules. Notebooks are `models.Folder`, groups are `models.DataSourceFolder`, sources are `models.DataSource`.
+- **Wiring**: no globals. `newApp` in `main.go` builds store → services → `handlers.API`; tests use the same function with a temporary database.
+- **Errors**: services return domain errors (`services.ErrNotFound`, often wrapped as `fmt.Errorf("quiz %w", ErrNotFound)`; `*ValidationError`; `*ConflictError`). Handlers pass them to `writeError`, the only place that picks status codes. Error bodies are plain text because the frontend shows them as-is (409 conflicts are JSON).
+- **Inputs**: each service method takes its own input struct, which handlers decode the request into, so clients can't set fields like `id`. Use `opt.Field` where "not sent" and `null` must differ.
+- **Transactions**: `store.InTx(ctx, func(tx *store.Store) error {…})` runs everything inside in one transaction.
+- **JSON responses**: `jsonOK(w, v)` / `writeJSON(w, status, v)` in `handlers/api.go`.
+- **GORM**: add new models to the `AutoMigrate` call in `db/db.go`.
 - **Router param names**: folder ID is `{fid}` when scoped under a folder resource, `{id}` otherwise.
 
 ## Data Import Format
@@ -160,8 +166,9 @@ PATCH  /api/attempts/{id}/complete
 ## Running Locally
 
 ```bash
-# Backend (from backend/)
+# Backend (from backend/), Go 1.27+
 go run .
+go test ./...
 # Listens on :8090. DB at ../data/quiz.db by default.
 # Override with PORT and DB_PATH env vars.
 
@@ -187,4 +194,4 @@ The Dockerfile builds the Vue app, copies the dist to `static/`, then builds the
 - **Raspberry Pi** — the device is low-RAM (keep Docker image lean, avoid heavy dependencies).
 - **SQLite only** — no Postgres, no external DB. WAL mode is fine but keep queries simple.
 - **Mobile-first** — UI targets phone screen widths. Max content width `max-w-md` for quiz flow, `max-w-2xl` for builder/settings. Touch gestures (swipe) are first-class.
-- **No test suite yet** — changes should be manually verifiable against the running app.
+- **Tests**: `cd backend && go test ./...`. `api_test.go` drives every endpoint; add a test with every behaviour change.

@@ -45,8 +45,6 @@ func main() {
 // handlers. Each layer gets what it needs passed in; nothing reaches for a
 // global. Tests call this with their own temporary database.
 func newApp(gdb *gorm.DB) *handlers.API {
-	db.DB = gdb // for handlers not yet moved to the store layer
-
 	st := store.New(gdb)
 	return handlers.New(handlers.Services{
 		Notebooks: services.NewNotebooks(st),
