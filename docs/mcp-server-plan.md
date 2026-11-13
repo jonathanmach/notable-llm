@@ -89,7 +89,7 @@ They work together. With the MCP server in place, the skill loses its last steps
 
 **Words used in this plan.** UI "notebook" = `Folder` (nests through `ParentID`). UI "group" = `DataSourceFolder` (organises sources inside a notebook; nests). UI "source" = `DataSource` (a question bank). "Quiz" = `Quiz` + `QuizQuestion` (a saved, ordered question list).
 
-- **Backend**: Go 1.23.4, Chi, GORM, SQLite, one binary on `:8090`. Docker binds `127.0.0.1:5173` and `172.17.0.1:5173`, and Caddy publishes it as `quizz.dev.m4.casa`.
+- **Backend**: Go (1.23.4 when this plan was written; 1.27.4 since Phase 1), Chi, GORM, SQLite, one binary on `:8090`. Docker binds `127.0.0.1:5173` and `172.17.0.1:5173`, and Caddy publishes it as `quizz.dev.m4.casa`.
 - **Logic lives inside HTTP handlers**, tied to `http.ResponseWriter`/`*http.Request`. An MCP tool can't call those cleanly.
 - **The write path is fragile:**
   - `services.ImportJSON` only reads a file path *on the server*. A remote assistant can't use it: the file is on your laptop or in the conversation, not inside the container.
@@ -100,7 +100,7 @@ They work together. With the MCP server in place, the skill loses its last steps
   - `CreateQuiz` ignores DB errors and doesn't check that question IDs belong to the notebook.
 - **No tests** (`agents.md`: "No test suite yet").
 - **No auth**, by design for the UI.
-- **The official Go SDK** is `github.com/modelcontextprotocol/go-sdk`. The latest is **v1.8.0**, which **requires Go 1.25**. The project and `Dockerfile` (`golang:1.23-alpine`) use 1.23.
+- **The official Go SDK** is `github.com/modelcontextprotocol/go-sdk`. The latest is **v1.8.0**, which **requires at least Go 1.25**. The project was on 1.23. Go only supports its two newest releases (1.27 and 1.26 as of November 2026), so Phase 1 moves to 1.27.4.
 
 **Lesson 4: an MCP server makes weaknesses in your write path visible.** A person importing a file they wrote by hand rarely triggers these bugs. A model calling `add_questions` repeatedly will hit every one of them: it retries after timeouts, it sometimes sends slightly wrong data, and it works in batches. Phase 1 fixes the write path before any MCP code is written.
 
@@ -163,14 +163,18 @@ Prompts are where the **order of tool calls** lives. The tools stay simple, and 
 
 ```
 backend/
-├── main.go                 # adds: r.Mount("/mcp", mcpHandler)  + "mcp" subcommand for stdio
-├── services/               # shared business logic (no net/http imports)
-│   ├── library.go          #   NEW: tree of notebooks/groups/sources/quizzes; name → ID lookup
-│   ├── questions.go        #   NEW: Validate([]Item) []ItemError, AddQuestions(tx, sourceID, items)
-│   ├── importer.go         #   becomes: read file → questions.go (the file path is just one input)
-│   └── quizzes.go          #   NEW: CreateQuiz(ids | criteria), moved from handlers + selectRandomQuestions
-├── handlers/               # HTTP: parse request → call services → jsonOK
-└── mcpserver/              # NEW
+├── main.go                 # wiring: open DB → store → services → handlers/router; later + /mcp and "mcp" subcommand
+├── handlers/               # REST layer: parse request → call a service → write JSON; maps domain errors to status codes
+├── services/               # rules: validation, transactions, find-or-create, choosing questions (no net/http, no GORM queries)
+│   ├── errors.go           #   ErrNotFound, ErrConflict, *ValidationError
+│   ├── library.go          #   tree of notebooks/groups/sources/quizzes; name → ID lookup
+│   ├── questions.go        #   Validate([]Item), AddQuestions(sourceID, items) in one transaction
+│   ├── importer.go         #   read file → questions.go (the file path is just one input)
+│   └── quizzes.go          #   CreateQuiz(ids | criteria), with the question-selection logic
+├── store/                  # repository layer: GORM only, one struct per table group, no rules
+│   ├── store.go            #   Store{Folders, Sources, Questions, …} + InTx(func(*Store) error)
+│   └── *.go
+└── mcpserver/              # Phase 2+
     ├── server.go           #   New() *mcp.Server: registers everything
     ├── tools.go            #   one func per tool; thin adapters over services/
     ├── resources.go
@@ -189,12 +193,32 @@ Why mount on the existing server instead of a separate service: the Pi has littl
 Each phase ends with a commit and a check you can run.
 
 ### Phase 1: Fix the write path
-**Learn:** why logic has to be shared and safe before you add a second interface (Lessons 4 and 6).
-- Upgrade Go to 1.25 (`go.mod` `go`/`toolchain` lines, `Dockerfile` → `golang:1.25-alpine`). Rebuild and check the app still works.
-- `services/questions.go`: `Validate` (all the rules in §3.2.1) and `AddQuestions` in **one transaction**, skipping duplicates by the question's `id`. This needs a new `ExternalID` column on `Question`; check that GORM auto-migrate adds it to the existing DB.
-- Make `ImportJSON` a thin wrapper around it. Move quiz creation and `selectRandomQuestions` into `services/quizzes.go`, with error handling and a check that questions belong to the notebook.
-- First tests: validation cases, rollback on failure, importing twice adds nothing.
-- **Check:** importing a JSON file in the UI still works; importing the same file twice adds 0 questions; a file with one bad question stores nothing and shows the error.
+**Learn:** why logic has to be shared and safe before you add a second interface (Lessons 4 and 6); layered architecture in Go; refactoring safely.
+
+Steps, in order:
+1. **Upgrade Go** to 1.27.4 (`go.mod`, `Dockerfile` → `golang:1.27-alpine`) and run `go mod tidy`.
+2. **Characterisation tests.** Before changing structure, write HTTP tests (`httptest` + the real Chi router + a temporary SQLite DB) that record what every endpoint does today.
+3. **Refactor, one domain per commit**, into `handlers/` → `services/` → `store/` with explicit wiring from `main.go`. No behaviour changes; the step 2 tests must pass unchanged after every commit.
+4. **Fix known bugs, one commit each, each with a test:** missing transactions on multi-step writes and deletes, ignored DB errors, `CreateFolder` letting the client set the ID, `CreateQuiz` not checking that questions belong to the notebook.
+5. **New write path:** `Validate` (§3.2.1), an `external_id` column, duplicate detection, and `AddQuestions` in one transaction. `ImportJSON` becomes a thin wrapper.
+
+**Check:** the app works as before; `go test ./...` passes; importing the same file twice adds 0 questions; a file with one bad question stores nothing and shows the error.
+
+#### Phase 1 decisions
+
+| Decision | Choice | Why | Rejected |
+|---|---|---|---|
+| Repository layer | Concrete structs in `store/` plus `Store.InTx` for transactions | Keeps GORM out of services; transactions across several stores stay simple; tests use real SQLite, which is fast | Interfaces + mocks (Java style: more code, tests that check mocks rather than SQL); no repository (services mix rules with queries) |
+| Wiring | Explicit constructor injection from `main.go`, no globals | Each test gets its own DB; dependencies are visible; the MCP server reuses the same services object | Global `db.DB` (hidden dependency, one shared DB in tests) |
+| Package layout | By layer (`handlers/`, `services/`, `store/`) | Makes the layering easy to see while learning it; close to the current structure | By feature (`notebook/`, `source/`, …): better at scale, bigger move |
+| Scope | All domains, not only the content write path | One consistent architecture | Write path only (two styles side by side for a while) |
+| Errors | Domain errors (`ErrNotFound`, `ErrConflict`, `*ValidationError`) mapped to status codes in one place in `handlers/` | Services stay free of HTTP; the MCP layer maps the same errors to `isError` results | Status codes carried by service errors (service layer would know about HTTP) |
+| Bug fixes | After the refactor, one commit each | Each commit either moves code or changes behaviour, never both, so any regression points to its cause | Fixing during the move |
+| Safety net | HTTP characterisation tests before the refactor | Proves the API behaves the same before and after | Service tests only (nothing checks the API stays the same) |
+| Duplicates | Match on `external_id` when present, otherwise on normalised question text within the same source | Covers retries, re-imports and the 500 existing questions, which have no stored id | Text only (rewording counts as new; id unused); id only (existing questions can't be matched) |
+| Go version | 1.27.4 | Newest supported release; the SDK needs at least 1.25, and 1.25 is no longer supported | 1.25 (unsupported) |
+
+All 9 JSON files in `data/` and all 500 questions in the database already pass the planned validation rules, so strict validation won't reject existing content.
 
 ### Phase 2: Hello MCP (stdio, one tool)
 **Learn:** the handshake, `tools/list`, `tools/call`, and how the Go SDK builds the input schema from a struct.
