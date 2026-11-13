@@ -20,7 +20,6 @@ type Services struct {
 	Groups    *services.Groups
 	Sources   *services.Sources
 	Questions *services.Questions
-	Quizzes   *services.Quizzes
 	Attempts  *services.Attempts
 	Analytics *services.Analytics
 }
@@ -31,13 +30,12 @@ type API struct {
 	groups    *services.Groups
 	sources   *services.Sources
 	questions *services.Questions
-	quizzes   *services.Quizzes
 	attempts  *services.Attempts
 	analytics *services.Analytics
 }
 
 func New(s Services) *API {
-	return &API{notebooks: s.Notebooks, groups: s.Groups, sources: s.Sources, questions: s.Questions, quizzes: s.Quizzes, attempts: s.Attempts, analytics: s.Analytics}
+	return &API{notebooks: s.Notebooks, groups: s.Groups, sources: s.Sources, questions: s.Questions, attempts: s.Attempts, analytics: s.Analytics}
 }
 
 func jsonOK(w http.ResponseWriter, v any) {

@@ -51,7 +51,7 @@ func (a *api) count(table string) int64 {
 func (a *api) counts() map[string]int64 {
 	out := map[string]int64{}
 	for _, t := range []string{"folders", "data_source_folders", "data_sources", "questions", "choices",
-		"quizzes", "quiz_questions", "attempts", "attempt_qs", "responses", "flagged_questions"} {
+		"attempts", "attempt_qs", "responses", "flagged_questions"} {
 		out[t] = a.count(t)
 	}
 	return out
@@ -72,12 +72,11 @@ func TestTx_NotebookDeleteRollsBack(t *testing.T) {
 	a.json("POST", fmt.Sprintf("/api/folders/%d/datasource-folders", fid), obj{"name": "G"}, 200, nil)
 	a.importBank(fid, "bank", 3)
 	qs := a.questions(fmt.Sprintf("folder=%d", fid))
-	a.json("POST", fmt.Sprintf("/api/folders/%d/quizzes", fid), obj{"name": "q", "mode": "exam", "question_ids": ids(qs, "id")}, 200, nil)
 	var att obj
 	a.json("POST", fmt.Sprintf("/api/folders/%d/attempts", fid), obj{"mode": "practice", "question_ids": ids(qs, "id")}, 200, &att)
 	before := a.counts()
 
-	// Sources and quizzes are deleted before attempts, so this fails late.
+	// Sources are deleted before attempts, so this fails late.
 	a.failWrites("attempts")
 	if code, _ := a.do("DELETE", fmt.Sprintf("/api/folders/%d", fid), nil); code != 500 {
 		t.Fatalf("delete with failing write: %d, want 500", code)
@@ -113,21 +112,6 @@ func TestTx_ImportRollsBack(t *testing.T) {
 	code, _ := a.do("POST", fmt.Sprintf("/api/folders/%d/datasources/import", fid), obj{"name": "bank", "file_path": path})
 	if code < 400 {
 		t.Fatalf("import with failing write: %d, want an error", code)
-	}
-	a.assertUnchanged(before)
-}
-
-func TestTx_QuizCreateRollsBack(t *testing.T) {
-	a := newAPI(t)
-	fid := a.folder("nb")
-	a.importBank(fid, "bank", 2)
-	qs := a.questions(fmt.Sprintf("folder=%d", fid))
-	before := a.counts()
-
-	a.failWrites("quiz_questions")
-	code, _ := a.do("POST", fmt.Sprintf("/api/folders/%d/quizzes", fid), obj{"name": "q", "mode": "exam", "question_ids": ids(qs, "id")})
-	if code < 400 {
-		t.Fatalf("create with failing write: %d, want an error", code)
 	}
 	a.assertUnchanged(before)
 }

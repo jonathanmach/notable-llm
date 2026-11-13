@@ -4,14 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"math/rand"
 	"quiz-app/backend/models"
 	"quiz-app/backend/store"
 	"time"
 )
 
-// Attempts runs play-throughs: starting them from a saved quiz or a random
-// selection, recording answers and flags, and completing them.
+// Attempts runs play-throughs: starting them from chosen questions or a
+// random selection, recording answers and flags, and completing them.
 type Attempts struct {
 	store *store.Store
 }
@@ -48,29 +47,6 @@ func (a *Attempts) Detail(ctx context.Context, id uint) (*AttemptDetail, error) 
 		return nil, err
 	}
 	return &AttemptDetail{Attempt: *attempt, Questions: questions, Responses: responses, Flagged: flagged}, nil
-}
-
-// StartFromQuiz starts an attempt of a saved quiz, in quiz order or shuffled.
-// An empty mode uses the quiz's own mode.
-func (a *Attempts) StartFromQuiz(ctx context.Context, quizID uint, mode string, shuffle bool) (*models.Attempt, error) {
-	quiz, err := a.store.Quizzes.Get(ctx, quizID)
-	if errors.Is(err, ErrNotFound) {
-		return nil, fmt.Errorf("quiz %w", ErrNotFound)
-	}
-	if err != nil {
-		return nil, err
-	}
-	ids, err := a.store.Quizzes.QuestionIDs(ctx, quizID)
-	if err != nil {
-		return nil, err
-	}
-	if shuffle {
-		rand.Shuffle(len(ids), func(i, j int) { ids[i], ids[j] = ids[j], ids[i] })
-	}
-	if mode == "" {
-		mode = quiz.Mode
-	}
-	return a.start(ctx, quiz.FolderID, &quiz.ID, mode, ids)
 }
 
 // QuickAttemptInput starts an unsaved attempt. With QuestionIDs those
@@ -124,13 +100,12 @@ func (a *Attempts) StartQuick(ctx context.Context, notebookID uint, in QuickAtte
 	if len(ids) == 0 {
 		return nil, invalid("no questions available")
 	}
-	return a.start(ctx, notebookID, nil, in.Mode, ids)
+	return a.start(ctx, notebookID, in.Mode, ids)
 }
 
-func (a *Attempts) start(ctx context.Context, notebookID uint, quizID *uint, mode string, questionIDs []uint) (*models.Attempt, error) {
+func (a *Attempts) start(ctx context.Context, notebookID uint, mode string, questionIDs []uint) (*models.Attempt, error) {
 	attempt := &models.Attempt{
 		FolderID:  notebookID,
-		QuizID:    quizID,
 		Mode:      mode,
 		StartedAt: time.Now(),
 		Total:     len(questionIDs),
@@ -144,8 +119,7 @@ func (a *Attempts) start(ctx context.Context, notebookID uint, quizID *uint, mod
 // ActiveAttempt is an unfinished attempt with its progress.
 type ActiveAttempt struct {
 	models.Attempt
-	Answered int    `json:"answered"`
-	QuizName string `json:"quiz_name,omitempty"`
+	Answered int `json:"answered"`
 }
 
 // ListActive returns a notebook's unfinished attempts, newest first.
@@ -160,13 +134,7 @@ func (a *Attempts) ListActive(ctx context.Context, notebookID uint) ([]ActiveAtt
 		if err != nil {
 			return nil, err
 		}
-		aa := ActiveAttempt{Attempt: at, Answered: answered}
-		if at.QuizID != nil {
-			if aa.QuizName, err = quizName(ctx, a.store, *at.QuizID); err != nil {
-				return nil, err
-			}
-		}
-		out = append(out, aa)
+		out = append(out, ActiveAttempt{Attempt: at, Answered: answered})
 	}
 	return out, nil
 }
@@ -257,14 +225,25 @@ func (a *Attempts) Unflag(ctx context.Context, attemptID, questionID uint) error
 	return a.store.Attempts.Unflag(ctx, attemptID, questionID)
 }
 
-// quizName returns a saved quiz's name, or "" if it has been deleted.
-func quizName(ctx context.Context, s *store.Store, quizID uint) (string, error) {
-	quiz, err := s.Quizzes.Get(ctx, quizID)
-	if errors.Is(err, ErrNotFound) {
-		return "", nil
+// loadOrdered loads questions with their choices in the order of ids,
+// skipping ids that no longer exist. It returns nil for no ids.
+func loadOrdered(ctx context.Context, s *store.Store, ids []uint) ([]models.Question, error) {
+	if len(ids) == 0 {
+		return nil, nil
 	}
+	questions, err := s.Questions.WithChoices(ctx, ids)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
-	return quiz.Name, nil
+	byID := make(map[uint]models.Question, len(questions))
+	for _, q := range questions {
+		byID[q.ID] = q
+	}
+	ordered := make([]models.Question, 0, len(ids))
+	for _, id := range ids {
+		if q, ok := byID[id]; ok {
+			ordered = append(ordered, q)
+		}
+	}
+	return ordered, nil
 }

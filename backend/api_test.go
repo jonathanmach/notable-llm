@@ -240,7 +240,6 @@ func TestFolders_DeleteCascades(t *testing.T) {
 	a.importBank(other, "keep", 2)
 
 	qs := a.questions(fmt.Sprintf("datasource=%d", num(ds["id"])))
-	a.json("POST", fmt.Sprintf("/api/folders/%d/quizzes", sub), obj{"name": "q", "mode": "exam", "question_ids": ids(qs, "id")}, 200, nil)
 	var att obj
 	a.json("POST", fmt.Sprintf("/api/folders/%d/attempts", sub), obj{"mode": "practice", "question_ids": ids(qs, "id")}, 200, &att)
 
@@ -254,11 +253,6 @@ func TestFolders_DeleteCascades(t *testing.T) {
 	}
 	if n := len(a.questions("")); n != 2 {
 		t.Fatalf("questions left = %d, want 2 (other folder's)", n)
-	}
-	var quizzes []obj
-	a.json("GET", fmt.Sprintf("/api/folders/%d/quizzes", sub), nil, 200, &quizzes)
-	if len(quizzes) != 0 {
-		t.Fatalf("quizzes left: %v", quizzes)
 	}
 	if code, _ := a.do("GET", fmt.Sprintf("/api/attempts/%d", num(att["id"])), nil); code != 404 {
 		t.Fatalf("attempt still there: %d", code)
@@ -508,129 +502,7 @@ func TestQuestions_WrongAndFlaggedFilters(t *testing.T) {
 	}
 }
 
-// ---- saved quizzes ---------------------------------------------------------
-
-func TestQuizzes_CreateGetListDelete(t *testing.T) {
-	a := newAPI(t)
-	fid := a.folder("nb")
-	a.importBank(fid, "bank", 3)
-	qs := a.questions("")
-	order := []int{num(qs[2]["id"]), num(qs[0]["id"])}
-
-	var quiz obj
-	a.json("POST", fmt.Sprintf("/api/folders/%d/quizzes", fid), obj{"name": "Q", "mode": "exam", "question_ids": order}, 200, &quiz)
-	if quiz["name"] != "Q" || quiz["mode"] != "exam" || num(quiz["folder_id"]) != fid {
-		t.Fatalf("create: %v", quiz)
-	}
-	qp := fmt.Sprintf("/api/quizzes/%d", num(quiz["id"]))
-
-	var detail struct {
-		Quiz      obj   `json:"quiz"`
-		Questions []obj `json:"questions"`
-	}
-	a.json("GET", qp, nil, 200, &detail)
-	if got := ids(detail.Questions, "id"); fmt.Sprint(got) != fmt.Sprint(order) {
-		t.Fatalf("question order = %v, want %v", got, order)
-	}
-	if len(detail.Questions[0]["choices"].([]any)) != 4 {
-		t.Fatalf("choices not loaded")
-	}
-
-	var list []obj
-	a.json("GET", fmt.Sprintf("/api/folders/%d/quizzes", fid), nil, 200, &list)
-	if len(list) != 1 || num(list[0]["question_count"]) != 2 || list[0]["last_score"] != nil {
-		t.Fatalf("list before play: %v", list)
-	}
-
-	// play + answer one correctly + complete → last_score shows up
-	var att obj
-	a.json("POST", qp+"/play", obj{}, 200, &att)
-	ap := fmt.Sprintf("/api/attempts/%d", num(att["id"]))
-	a.json("POST", ap+"/responses", obj{"question_id": qs[2]["id"], "choice_id": correctChoice(qs[2])}, 200, nil)
-	a.json("PATCH", ap+"/complete", nil, 200, nil)
-	a.json("GET", fmt.Sprintf("/api/folders/%d/quizzes", fid), nil, 200, &list)
-	if num(list[0]["last_score"]) != 1 || num(list[0]["last_total"]) != 2 {
-		t.Fatalf("list after play: %v", list)
-	}
-
-	if code, _ := a.do("DELETE", qp, nil); code != 204 {
-		t.Fatalf("delete: %d", code)
-	}
-	if code, _ := a.do("GET", qp, nil); code != 404 {
-		t.Fatalf("get after delete: %d", code)
-	}
-}
-
-func TestQuizzes_CreateAcceptsForeignQuestions_QUIRK(t *testing.T) {
-	// QUIRK: question ids are not checked against the notebook, and ids that
-	// don't exist are accepted (they're silently dropped when the quiz loads).
-	a := newAPI(t)
-	fid := a.folder("nb")
-	other := a.folder("other")
-	a.importBank(other, "bank", 1)
-	foreign := num(a.questions("")[0]["id"])
-	var quiz obj
-	a.json("POST", fmt.Sprintf("/api/folders/%d/quizzes", fid), obj{"name": "Q", "mode": "exam", "question_ids": []int{foreign, 9999}}, 200, &quiz)
-	var list []obj
-	a.json("GET", fmt.Sprintf("/api/folders/%d/quizzes", fid), nil, 200, &list)
-	if num(list[0]["question_count"]) != 2 {
-		t.Fatalf("list: %v", list)
-	}
-}
-
 // ---- attempts --------------------------------------------------------------
-
-func TestAttempts_PlayAndRetake(t *testing.T) {
-	a := newAPI(t)
-	fid := a.folder("nb")
-	a.importBank(fid, "bank", 5)
-	qs := a.questions("")
-	order := []int{num(qs[4]["id"]), num(qs[1]["id"]), num(qs[3]["id"])}
-	var quiz obj
-	a.json("POST", fmt.Sprintf("/api/folders/%d/quizzes", fid), obj{"name": "Q", "mode": "exam", "question_ids": order}, 200, &quiz)
-	qp := fmt.Sprintf("/api/quizzes/%d", num(quiz["id"]))
-
-	var att obj
-	a.json("POST", qp+"/play", obj{}, 200, &att)
-	if att["mode"] != "exam" || num(att["total"]) != 3 || num(att["quiz_id"]) != num(quiz["id"]) || num(att["folder_id"]) != fid {
-		t.Fatalf("play: %v", att)
-	}
-	var detail struct {
-		Questions []obj `json:"questions"`
-	}
-	a.json("GET", fmt.Sprintf("/api/attempts/%d", num(att["id"])), nil, 200, &detail)
-	if got := ids(detail.Questions, "id"); fmt.Sprint(got) != fmt.Sprint(order) {
-		t.Fatalf("play order = %v, want %v", got, order)
-	}
-
-	a.json("POST", qp+"/play", obj{"mode": "practice"}, 200, &att)
-	if att["mode"] != "practice" {
-		t.Fatalf("mode override: %v", att)
-	}
-
-	a.json("POST", qp+"/retake", obj{}, 200, &att)
-	a.json("GET", fmt.Sprintf("/api/attempts/%d", num(att["id"])), nil, 200, &detail)
-	got := ids(detail.Questions, "id")
-	if len(got) != 3 || att["mode"] != "exam" {
-		t.Fatalf("retake: %v %v", att, got)
-	}
-	seen := map[int]bool{}
-	for _, id := range got {
-		seen[id] = true
-	}
-	for _, id := range order {
-		if !seen[id] {
-			t.Fatalf("retake lost question %d: %v", id, got)
-		}
-	}
-
-	if code, _ := a.do("POST", "/api/quizzes/999/play", obj{}); code != 404 {
-		t.Errorf("play missing: %d", code)
-	}
-	if code, _ := a.do("POST", "/api/quizzes/999/retake", obj{}); code != 404 {
-		t.Errorf("retake missing: %d", code)
-	}
-}
 
 func TestAttempts_Ephemeral(t *testing.T) {
 	a := newAPI(t)
@@ -642,7 +514,7 @@ func TestAttempts_Ephemeral(t *testing.T) {
 
 	var att obj
 	a.json("POST", base, obj{"mode": "practice", "question_ids": []int{num(qs[1]["id"]), num(qs[0]["id"])}}, 200, &att)
-	if num(att["total"]) != 2 || att["quiz_id"] != nil || att["mode"] != "practice" {
+	if num(att["total"]) != 2 || att["mode"] != "practice" {
 		t.Fatalf("explicit ids: %v", att)
 	}
 
@@ -763,20 +635,6 @@ func TestAttempts_AnswerCompleteResumeDelete(t *testing.T) {
 	}
 }
 
-func TestAttempts_ActiveIncludesQuizName(t *testing.T) {
-	a := newAPI(t)
-	fid := a.folder("nb")
-	a.importBank(fid, "bank", 1)
-	var quiz obj
-	a.json("POST", fmt.Sprintf("/api/folders/%d/quizzes", fid), obj{"name": "Named", "mode": "exam", "question_ids": ids(a.questions(""), "id")}, 200, &quiz)
-	a.json("POST", fmt.Sprintf("/api/quizzes/%d/play", num(quiz["id"])), obj{}, 200, nil)
-	var active []obj
-	a.json("GET", fmt.Sprintf("/api/folders/%d/attempts/active", fid), nil, 200, &active)
-	if len(active) != 1 || active[0]["quiz_name"] != "Named" || num(active[0]["answered"]) != 0 {
-		t.Fatalf("active: %v", active)
-	}
-}
-
 // ---- flags -----------------------------------------------------------------
 
 func TestFlags(t *testing.T) {
@@ -829,8 +687,6 @@ func TestAnalytics_AfterAttempts(t *testing.T) {
 	fid := a.folder("nb")
 	a.importBank(fid, "bank", 2, "IAM", "VPC") // q0 IAM, q1 VPC
 	qs := a.questions("")
-	var quiz obj
-	a.json("POST", fmt.Sprintf("/api/folders/%d/quizzes", fid), obj{"name": "Named", "mode": "exam", "question_ids": ids(qs, "id")}, 200, &quiz)
 
 	// two completed attempts, each: IAM wrong, VPC right
 	run := func(path string, body obj) {
@@ -841,7 +697,7 @@ func TestAnalytics_AfterAttempts(t *testing.T) {
 		a.json("POST", ap+"/responses", obj{"question_id": qs[1]["id"], "choice_id": correctChoice(qs[1])}, 200, nil)
 		a.json("PATCH", ap+"/complete", nil, 200, nil)
 	}
-	run(fmt.Sprintf("/api/quizzes/%d/play", num(quiz["id"])), obj{})
+	run(fmt.Sprintf("/api/folders/%d/attempts", fid), obj{"mode": "exam", "question_ids": ids(qs, "id")})
 	run(fmt.Sprintf("/api/folders/%d/attempts", fid), obj{"mode": "practice", "question_ids": ids(qs, "id")})
 
 	var an struct {
@@ -855,7 +711,7 @@ func TestAnalytics_AfterAttempts(t *testing.T) {
 	if len(an.ScoreOverTime) != 2 || an.ScoreOverTime[0]["pct"] != 50.0 || num(an.ScoreOverTime[0]["score"]) != 1 {
 		t.Errorf("score_over_time: %v", an.ScoreOverTime)
 	}
-	if len(an.History) != 2 || an.History[0]["quiz_name"] != "Named" || an.History[1]["quiz_name"] != "Quick Quiz" {
+	if len(an.History) != 2 || an.History[0]["mode"] != "exam" || an.History[1]["mode"] != "practice" {
 		t.Errorf("history: %v", an.History)
 	}
 	if len(an.WeakTopics) != 2 || an.WeakTopics[0]["topic"] != "IAM" || num(an.WeakTopics[0]["wrong"]) != 2 ||

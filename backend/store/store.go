@@ -23,7 +23,6 @@ type Store struct {
 	Groups    *GroupStore
 	Sources   *SourceStore
 	Questions *QuestionStore
-	Quizzes   *QuizStore
 	Attempts  *AttemptStore
 	Stats     *StatsStore
 }
@@ -36,7 +35,6 @@ func New(db *gorm.DB) *Store {
 		Groups:    &GroupStore{db: db},
 		Sources:   &SourceStore{db: db},
 		Questions: &QuestionStore{db: db},
-		Quizzes:   &QuizStore{db: db},
 		Attempts:  &AttemptStore{db: db},
 		Stats:     &StatsStore{db: db},
 	}

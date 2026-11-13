@@ -12,7 +12,7 @@ import (
 
 // ErrNotFound means the thing asked for doesn't exist. It is the store's
 // sentinel, re-exported so callers don't need to import the store package.
-// Wrap it to name the thing: fmt.Errorf("quiz %w", ErrNotFound) → "quiz not found".
+// Wrap it to name the thing: fmt.Errorf("choice %w", ErrNotFound) → "choice not found".
 var ErrNotFound = store.ErrNotFound
 
 // ValidationError means the input breaks a rule. Message is safe to show to

@@ -51,28 +51,10 @@ type Folder struct {
 	CreatedAt   time.Time `json:"created_at"`
 }
 
-// Saved, named quiz — defines a reusable question set.
-type Quiz struct {
-	ID        uint      `gorm:"primaryKey" json:"id"`
-	FolderID  uint      `json:"folder_id"`
-	Name      string    `json:"name"`
-	Mode      string    `json:"mode"`
-	CreatedAt time.Time `json:"created_at"`
-}
-
-// Canonical question order for a saved quiz.
-type QuizQuestion struct {
-	ID         uint `gorm:"primaryKey" json:"id"`
-	QuizID     uint `json:"quiz_id"`
-	QuestionID uint `json:"question_id"`
-	Position   int  `json:"position"`
-}
-
-// One play-through — tied to a saved quiz or ephemeral (QuizID nil).
+// One play-through of a set of questions in a notebook.
 type Attempt struct {
 	ID          uint       `gorm:"primaryKey" json:"id"`
 	FolderID    uint       `json:"folder_id"`
-	QuizID      *uint      `json:"quiz_id"`
 	Mode        string     `json:"mode"`
 	StartedAt   time.Time  `json:"started_at"`
 	CompletedAt *time.Time `json:"completed_at"`
@@ -80,7 +62,7 @@ type Attempt struct {
 	Total       int        `json:"total"`
 }
 
-// Actual question order for a specific attempt (may differ from QuizQuestion for retakes).
+// Question order for an attempt.
 type AttemptQ struct {
 	ID         uint `gorm:"primaryKey" json:"id"`
 	AttemptID  uint `json:"attempt_id"`

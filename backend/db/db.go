@@ -32,8 +32,6 @@ func Open(dsn string) (*gorm.DB, error) {
 		&models.Question{},
 		&models.Choice{},
 		&models.Folder{},
-		&models.Quiz{},
-		&models.QuizQuestion{},
 		&models.AttemptQ{},
 		&models.Attempt{},
 		&models.Response{},

@@ -1,32 +1,11 @@
 package handlers
 
 import (
-	"encoding/json"
 	"net/http"
 	"quiz-app/backend/services"
 )
 
-// PlayQuiz starts a new attempt from a saved quiz in quiz order.
-func (a *API) PlayQuiz(w http.ResponseWriter, r *http.Request) { a.startFromQuiz(w, r, false) }
-
-// RetakeQuiz starts a new attempt with the same questions shuffled.
-func (a *API) RetakeQuiz(w http.ResponseWriter, r *http.Request) { a.startFromQuiz(w, r, true) }
-
-func (a *API) startFromQuiz(w http.ResponseWriter, r *http.Request, shuffle bool) {
-	var body struct {
-		Mode string `json:"mode"`
-	}
-	// The body is optional; without one the quiz's own mode is used.
-	_ = json.NewDecoder(r.Body).Decode(&body)
-	attempt, err := a.attempts.StartFromQuiz(r.Context(), idParam(r, "id"), body.Mode, shuffle)
-	if err != nil {
-		writeError(w, err)
-		return
-	}
-	jsonOK(w, attempt)
-}
-
-// StartEphemeralAttempt starts an unsaved ("Quick Quiz") attempt.
+// StartEphemeralAttempt starts a quick quiz.
 func (a *API) StartEphemeralAttempt(w http.ResponseWriter, r *http.Request) {
 	var in services.QuickAttemptInput
 	if !decode(w, r, &in) {

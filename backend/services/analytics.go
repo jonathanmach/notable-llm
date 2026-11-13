@@ -22,7 +22,6 @@ type ScorePoint struct {
 
 type HistoryItem struct {
 	AttemptID   uint       `json:"attempt_id"`
-	QuizName    string     `json:"quiz_name"`
 	Mode        string     `json:"mode"`
 	Score       int        `json:"score"`
 	Total       int        `json:"total"`
@@ -65,14 +64,8 @@ func (a *Analytics) ForNotebook(ctx context.Context, notebookID uint) (*Notebook
 		out.ScoreOverTime = append(out.ScoreOverTime, ScorePoint{
 			Date: at.CompletedAt, Score: at.Score, Total: at.Total, Pct: percent(at.Score, at.Total),
 		})
-		name := "Quick Quiz"
-		if at.QuizID != nil {
-			if name, err = quizName(ctx, a.store, *at.QuizID); err != nil {
-				return nil, err
-			}
-		}
 		out.History = append(out.History, HistoryItem{
-			AttemptID: at.ID, QuizName: name, Mode: at.Mode,
+			AttemptID: at.ID, Mode: at.Mode,
 			Score: at.Score, Total: at.Total, CompletedAt: at.CompletedAt,
 		})
 	}

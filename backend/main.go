@@ -51,7 +51,6 @@ func newApp(gdb *gorm.DB) *handlers.API {
 		Groups:    services.NewGroups(st),
 		Sources:   services.NewSources(st),
 		Questions: services.NewQuestions(st),
-		Quizzes:   services.NewQuizzes(st),
 		Attempts:  services.NewAttempts(st),
 		Analytics: services.NewAnalytics(st),
 	})

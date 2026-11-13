@@ -23,19 +23,9 @@ func (a *API) Routes(r chi.Router) {
 	r.Patch("/datasource-folders/{id}", a.UpdateDataSourceFolder)
 	r.Delete("/datasource-folders/{id}", a.DeleteDataSourceFolder)
 
-	// Questions + topics (for quiz/attempt creation)
+	// Questions + topics (for building quick quizzes)
 	r.Get("/questions", a.ListQuestions)
 	r.Get("/topics", a.ListTopics)
-
-	// Saved quizzes
-	r.Get("/folders/{fid}/quizzes", a.ListQuizzes)
-	r.Post("/folders/{fid}/quizzes", a.CreateQuiz)
-	r.Delete("/quizzes/{id}", a.DeleteQuiz)
-	r.Get("/quizzes/{id}", a.GetQuizWithQuestions)
-
-	// Play / retake saved quizzes → creates an Attempt
-	r.Post("/quizzes/{id}/play", a.PlayQuiz)
-	r.Post("/quizzes/{id}/retake", a.RetakeQuiz)
 
 	// Ephemeral attempt
 	r.Post("/folders/{fid}/attempts", a.StartEphemeralAttempt)

@@ -10,7 +10,7 @@ import (
 )
 
 // Notebooks manages notebooks (models.Folder): nested containers for groups,
-// sources, quizzes and attempts.
+// sources and attempts.
 type Notebooks struct {
 	store *store.Store
 }
@@ -72,7 +72,7 @@ func (n *Notebooks) Update(ctx context.Context, id uint, in UpdateNotebookInput)
 }
 
 // Delete removes a notebook, every notebook nested in it, and everything they
-// contain: groups, sources with their questions, quizzes and attempts.
+// contain: groups, sources with their questions, and attempts.
 func (n *Notebooks) Delete(ctx context.Context, id uint) error {
 	return n.store.InTx(ctx, func(s *store.Store) error {
 		folderIDs, err := s.Folders.SubtreeIDs(ctx, id)
@@ -84,13 +84,6 @@ func (n *Notebooks) Delete(ctx context.Context, id uint) error {
 			return err
 		}
 		if err := s.Sources.DeleteWithQuestions(ctx, sourceIDs); err != nil {
-			return err
-		}
-		quizIDs, err := s.Quizzes.IDsInFolders(ctx, folderIDs)
-		if err != nil {
-			return err
-		}
-		if err := s.Quizzes.Delete(ctx, quizIDs); err != nil {
 			return err
 		}
 		attemptIDs, err := s.Attempts.IDsInFolders(ctx, folderIDs)
