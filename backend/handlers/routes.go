@@ -34,22 +34,22 @@ func (a *API) Routes(r chi.Router) {
 	r.Get("/quizzes/{id}", a.GetQuizWithQuestions)
 
 	// Play / retake saved quizzes → creates an Attempt
-	r.Post("/quizzes/{id}/play", PlayQuiz)
-	r.Post("/quizzes/{id}/retake", RetakeQuiz)
+	r.Post("/quizzes/{id}/play", a.PlayQuiz)
+	r.Post("/quizzes/{id}/retake", a.RetakeQuiz)
 
 	// Ephemeral attempt
-	r.Post("/folders/{fid}/attempts", StartEphemeralAttempt)
+	r.Post("/folders/{fid}/attempts", a.StartEphemeralAttempt)
 
 	// In-progress attempts for a notebook (resume list)
-	r.Get("/folders/{fid}/attempts/active", ListActiveAttempts)
+	r.Get("/folders/{fid}/attempts/active", a.ListActiveAttempts)
 
 	// Attempt detail + submit
-	r.Get("/attempts/{id}", GetAttempt)
-	r.Delete("/attempts/{id}", DeleteAttempt)
-	r.Post("/attempts/{id}/responses", SubmitResponse)
-	r.Patch("/attempts/{id}/complete", CompleteAttempt)
+	r.Get("/attempts/{id}", a.GetAttempt)
+	r.Delete("/attempts/{id}", a.DeleteAttempt)
+	r.Post("/attempts/{id}/responses", a.SubmitResponse)
+	r.Patch("/attempts/{id}/complete", a.CompleteAttempt)
 
 	// Flagged questions (attempt-scoped)
-	r.Post("/attempts/{aid}/flagged-questions", CreateFlag)
-	r.Delete("/attempts/{aid}/flagged-questions/{qid}", DeleteFlag)
+	r.Post("/attempts/{aid}/flagged-questions", a.CreateFlag)
+	r.Delete("/attempts/{aid}/flagged-questions/{qid}", a.DeleteFlag)
 }

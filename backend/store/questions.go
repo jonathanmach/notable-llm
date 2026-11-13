@@ -104,3 +104,65 @@ func (s *QuestionStore) WithChoices(ctx context.Context, ids []uint) ([]models.Q
 	err := s.db.WithContext(ctx).Preload("Choices").Where("id IN ?", ids).Find(&out).Error
 	return out, err
 }
+
+// Choice returns one answer choice.
+func (s *QuestionStore) Choice(ctx context.Context, id uint) (*models.Choice, error) {
+	var c models.Choice
+	if err := first(ctx, s.db, &c, id); err != nil {
+		return nil, err
+	}
+	return &c, nil
+}
+
+// PickFilter selects questions from one notebook for a quick quiz.
+type PickFilter struct {
+	FolderID    uint
+	SourceIDs   []uint
+	Topics      []string
+	WrongOnly   bool   // answered wrong at least once
+	FlaggedOnly bool   // flagged on import or in an attempt in this notebook
+	Combinator  string // "or" joins WrongOnly and FlaggedOnly with OR; otherwise AND
+	Limit       int    // > 0: at most this many
+}
+
+// Pick returns ids of matching questions: never-answered questions first,
+// random order within the unanswered and answered groups.
+func (s *QuestionStore) Pick(ctx context.Context, f PickFilter) ([]uint, error) {
+	q := s.db.WithContext(ctx).Model(&models.Question{}).
+		Joins("JOIN data_sources ds ON ds.id = questions.data_source_id").
+		Where("ds.folder_id = ?", f.FolderID)
+	if len(f.SourceIDs) > 0 {
+		q = q.Where("questions.data_source_id IN ?", f.SourceIDs)
+	}
+	if len(f.Topics) > 0 {
+		q = q.Where("questions.topic IN ?", f.Topics)
+	}
+	wrongSQL := `questions.id IN (
+		SELECT DISTINCT r.question_id FROM responses r WHERE r.is_correct = 0
+	)`
+	flaggedSQL := `(questions.flagged = ? OR questions.id IN (
+		SELECT DISTINCT fq.question_id FROM flagged_questions fq
+		JOIN attempts a ON a.id = fq.attempt_id
+		WHERE a.folder_id = ?
+	))`
+	switch {
+	case f.WrongOnly && f.FlaggedOnly && f.Combinator == "or":
+		q = q.Where("(("+wrongSQL+") OR "+flaggedSQL+")", true, f.FolderID)
+	case f.WrongOnly && f.FlaggedOnly:
+		q = q.Where(wrongSQL).Where(flaggedSQL, true, f.FolderID)
+	case f.WrongOnly:
+		q = q.Where(wrongSQL)
+	case f.FlaggedOnly:
+		q = q.Where(flaggedSQL, true, f.FolderID)
+	}
+	// Unanswered (NOT IN responses -> 0) sorts before answered (1); RANDOM()
+	// shuffles within each group so the same unseen set isn't always first.
+	q = q.Order(`(questions.id IN (SELECT DISTINCT question_id FROM responses)) ASC`).
+		Order("RANDOM()")
+	if f.Limit > 0 {
+		q = q.Limit(f.Limit)
+	}
+	var ids []uint
+	err := q.Pluck("questions.id", &ids).Error
+	return ids, err
+}
