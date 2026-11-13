@@ -2,7 +2,7 @@
 
 This plan does two things. It adds a Model Context Protocol (MCP) server to the quiz-app, and it teaches how MCP servers are designed while you build one. Each phase starts with the idea you need, then lists the work, then a check you can run yourself.
 
-**Scope: creating content.** The assistant builds the library: notebooks, sources (question banks) and quizzes. You still take quizzes in the app. The MCP server doesn't run quiz sessions.
+**Scope: creating content.** The assistant builds the library: notebooks, sources (question banks) and the questions in them. You build and take quizzes in the app. The MCP server doesn't create or run quizzes.
 
 ---
 
@@ -12,9 +12,11 @@ Today, adding content means writing a JSON file, copying it into `data/`, and im
 
 - **Organise.** "Make a notebook for the AWS SAA exam with a group for each domain."
 - **Add sources.** "Here's chapter 4 of the study guide. Extract the review questions into a new source under 'Chapter 4'." Or: "Write 15 questions on VPC peering from these notes and add them to the Networking source."
-- **Generate quizzes.** "Build a 20-question exam-mode quiz from IAM and Networking, focusing on what I get wrong."
+- **Generate questions.** "Write 15 harder questions on IAM conditions for the IAM source, without repeating the ones already there."
 
-Then you open the app on your phone, and the notebook, source or quiz is there.
+Then you open the app on your phone, and the notebook, source or questions are there, ready for a quick quiz.
+
+> **Changed during Phase 1:** saved quizzes were removed from the app (§5, Phase 1 decisions). The original third job, "generate quizzes" (a `create_quiz` tool), became "generate questions".
 
 **Lesson 1: an MCP server is designed from the jobs an assistant should do, not from the API you already have.** Write the jobs down before you write any code. Every later decision comes back to them.
 
@@ -44,7 +46,7 @@ Then you open the app on your phone, and the notebook, source or quiz is there.
 
 MCP messages are JSON-RPC 2.0: requests (with an `id`), responses, and notifications (no `id`, no reply). A connection begins with a handshake. In the long-standing versions (up to `2025-11-25`) that is `initialize`: client and server agree on a protocol version and state their **capabilities** (for example, "I offer tools and resources"; "I support elicitation"). Then the client calls methods such as `tools/list`, `tools/call`, `resources/read` and `prompts/get`.
 
-> The newest spec revision (`2026-07-28`, supported by Go SDK v1.8.0) deprecates `initialize` and adds multi-round-trip requests (SEP-2322), where a tool result can say "I need input from the user first". The SDK negotiates the version for you and still supports older clients. I took this from the SDK's source code; check the spec's changelog when you reach Phase 7.
+> The newest spec revision (`2026-07-28`, supported by Go SDK v1.8.0) deprecates `initialize` and adds multi-round-trip requests (SEP-2322), where a tool result can say "I need input from the user first". The SDK negotiates the version for you and still supports older clients. I took this from the SDK's source code; check the spec's changelog when you reach Phase 6.
 
 ### 1.3 The three server primitives and who controls them
 
@@ -52,7 +54,7 @@ This is the most important idea in MCP design:
 
 | Primitive | Controlled by | Meaning | Quiz-app example |
 |---|---|---|---|
-| **Tools** | The **model** decides when to call one | Actions and computed queries, which may have side effects | `create_notebook`, `add_questions`, `create_quiz` |
+| **Tools** | The **model** decides when to call one | Actions and computed queries, which may have side effects | `create_notebook`, `create_source`, `add_questions` |
 | **Resources** | The **application or user** chooses what to attach | Read-only data addressed by URI | `quiz://guide/question-format`, `quiz://sources/12` |
 | **Prompts** | The **user** picks one (often as a slash command) | Reusable message templates with arguments | `/generate-questions source="Networking" count=15` |
 
@@ -87,7 +89,7 @@ They work together. With the MCP server in place, the skill loses its last steps
 
 ## 2. Current state of the codebase (what we're building on)
 
-**Words used in this plan.** UI "notebook" = `Folder` (nests through `ParentID`). UI "group" = `DataSourceFolder` (organises sources inside a notebook; nests). UI "source" = `DataSource` (a question bank). "Quiz" = `Quiz` + `QuizQuestion` (a saved, ordered question list).
+**Words used in this plan.** UI "notebook" = `Folder` (nests through `ParentID`). UI "group" = `DataSourceFolder` (organises sources inside a notebook; nests). UI "source" = `DataSource` (a question bank). A quiz is always a quick quiz: an `Attempt` built on the fly (saved quizzes were removed in Phase 1).
 
 - **Backend**: Go (1.23.4 when this plan was written; 1.27.4 since Phase 1), Chi, GORM, SQLite, one binary on `:8090`. Docker binds `127.0.0.1:5173` and `172.17.0.1:5173`, and Caddy publishes it as `quizz.dev.m4.casa`.
 - **Logic lives inside HTTP handlers**, tied to `http.ResponseWriter`/`*http.Request`. An MCP tool can't call those cleanly.
@@ -97,7 +99,7 @@ They work together. With the MCP server in place, the skill loses its last steps
   - It doesn't validate. `correct` out of range means no correct answer; more than 6 options gives a label of `"?"`; empty questions are accepted.
   - It ignores the question `id` field, so importing twice creates duplicates.
   - It writes row by row **without a transaction**. One failure leaves half a source behind.
-  - `CreateQuiz` ignores DB errors and doesn't check that question IDs belong to the notebook.
+  - `CreateQuiz` ignores DB errors and doesn't check that question IDs belong to the notebook. (Moot: saved quizzes were removed in Phase 1.)
 - **No tests** (`agents.md`: "No test suite yet").
 - **No auth**, by design for the UI.
 - **The official Go SDK** is `github.com/modelcontextprotocol/go-sdk`. The latest is **v1.8.0**, which **requires at least Go 1.25**. The project was on 1.23. Go only supports its two newest releases (1.27 and 1.26 as of November 2026), so Phase 1 moves to 1.27.4.
@@ -114,12 +116,11 @@ They work together. With the MCP server in place, the skill loses its last steps
 
 | Tool | Job | Hints¹ | What it does |
 |---|---|---|---|
-| `list_library` | All | read-only | The whole tree in **one** call: notebooks → groups → sources (with question counts and topics) and saved quizzes. The model calls this first to find where things go. |
+| `list_library` | All | read-only | The whole tree in **one** call: notebooks → groups → sources, with question counts and topics. The model calls this first to find where things go. |
 | `create_notebook` | Organise | additive, idempotent | Creates a notebook (name, description, colour, optional parent). If one with the same name already exists under that parent, it **returns the existing one** instead of making a copy. |
 | `create_source` | Add sources | additive | Creates a source inside a notebook. Takes an optional `group` path such as `"Domain 2 / Networking"`, creating missing groups along the way. Can include the first batch of questions. |
 | `add_questions` | Add sources | additive, idempotent | Adds questions to an existing source. Questions are **inline JSON** in the existing import format. All are checked first; then either all are stored (one transaction) or none are, and the result lists every error by item. `dry_run: true` only checks. |
-| `find_questions` | All | read-only | Searches existing questions by notebook, source, topic or text, with paging. Used to avoid duplicates before generating, and to choose questions for a quiz. |
-| `create_quiz` | Quizzes | additive | Creates a saved quiz in a notebook. Takes **either** explicit `question_ids` **or** criteria (sources, topics, count, `wrong_only`, `flagged_only`), which the server applies with the existing selection logic. Returns the chosen questions in short form and a link to open the quiz in the app. |
+| `find_questions` | All | read-only | Searches existing questions by notebook, source, topic or text, with paging. Used to avoid duplicates before generating, and to review what a source already covers. |
 
 ¹ Tool annotations: `readOnlyHint`, `destructiveHint`, `idempotentHint`. Hosts use them to decide what to auto-approve. They are hints, not security.
 
@@ -131,7 +132,7 @@ They work together. With the MCP server in place, the skill loses its last steps
 2. **Errors the model can fix.** Don't fail the whole call with "invalid input". Return `isError: true` with one entry per bad item: `"item 7: 'correct' is 4 but there are only 4 options (0–3)"`. The model fixes item 7 and sends it again. JSON-RPC protocol errors are for real faults (unknown method, server crash), not bad input.
 3. **Idempotency.** A model may call a tool again after a timeout or a lost response. `create_notebook` returns the existing notebook; `add_questions` uses each question's `id` (already in the import format but ignored today) and skips ones it has seen, reporting `added: 12, skipped_duplicates: 3`. Running the same call twice must not create twice the content.
 4. **All or nothing.** One transaction per call. A source is never left half-imported.
-5. **Do the whole job in one call.** `create_source` with `group: "Domain 2 / Networking"` creates the groups it needs, instead of three separate calls. `create_quiz` takes criteria, so the model doesn't need to list 300 questions to pick 20.
+5. **Do the whole job in one call.** `create_source` with `group: "Domain 2 / Networking"` creates the groups it needs, instead of three separate calls. `add_questions` takes the whole batch, not one question per call.
 6. **Accept the names people use.** `notebook: "AWS SAA"` works as well as `notebook_id: 7`. If a name matches more than one, return an error listing the matches so the model can pick.
 7. **Names and descriptions are prompts.** The model chooses a tool using only its `name`, `description` and input schema. Say *when* to use it and *what it returns*: "Use this after create_source to add more questions. Questions are checked first; on errors nothing is stored and each error names the item." Give every field a description (Go: `jsonschema:"..."` struct tags) and use enums where possible (`mode: practice|exam|review`).
 8. **Return what comes next.** Return IDs (for the next call), counts, a short summary, and an app link (`https://quizz.dev.m4.casa/folders/7`), so both the model and you know what happened. Use `structuredContent` (from the Go SDK's typed `Out`) plus a short text summary.
@@ -142,7 +143,7 @@ They work together. With the MCP server in place, the skill loses its last steps
 | URI | Content | Why a resource |
 |---|---|---|
 | `quiz://guide/question-format` | The question JSON format and the quality rules (one clearly correct answer, plausible wrong options, explanation says *why*, a consistent topic name). | You attach it when asking for new questions, so the model writes them correctly the first time. |
-| `quiz://notebooks/{id}` | A notebook's structure: groups, sources, quizzes (**resource template**: a URI with a parameter). | Attach it as context: "add to this notebook". |
+| `quiz://notebooks/{id}` | A notebook's structure: groups and sources (**resource template**: a URI with a parameter). | Attach it as context: "add to this notebook". |
 | `quiz://sources/{id}` | All questions in a source. | Attach it to review a source, or to say "write 10 more questions in this style, without repeating these". |
 
 Note the overlap with `list_library` and `find_questions`. Same data, different controller: the **model** calls the tool on its own, while **you** attach the resource. Overlap like this is normal.
@@ -153,7 +154,6 @@ Note the overlap with `list_library` and `find_questions`. Same data, different 
 |---|---|---|
 | `new-notebook` | subject, outline? | Plan a notebook and group structure for a subject, show the plan to the user, then create it. |
 | `generate-questions` | source, count=10, difficulty?, focus? | Write questions from the material in the conversation, following `quiz://guide/question-format`. Check `find_questions` first to avoid repeats. Call `add_questions` with `dry_run: true` first, fix any errors, then store. |
-| `build-quiz` | notebook, length=20, mode=exam, focus? | Choose criteria (weak topics, flagged, specific sources), call `create_quiz`, and report what's in the quiz. |
 
 Prompts are where the **order of tool calls** lives. The tools stay simple, and the prompt describes the workflow, for example "check first (dry run), then store".
 
@@ -167,10 +167,9 @@ backend/
 ├── handlers/               # REST layer: parse request → call a service → write JSON; maps domain errors to status codes
 ├── services/               # rules: validation, transactions, find-or-create, choosing questions (no net/http, no GORM queries)
 │   ├── errors.go           #   ErrNotFound, ErrConflict, *ValidationError
-│   ├── library.go          #   tree of notebooks/groups/sources/quizzes; name → ID lookup
+│   ├── library.go          #   tree of notebooks/groups/sources; name → ID lookup
 │   ├── questions.go        #   Validate([]Item), AddQuestions(sourceID, items) in one transaction
 │   ├── importer.go         #   read file → questions.go (the file path is just one input)
-│   └── quizzes.go          #   CreateQuiz(ids | criteria), with the question-selection logic
 ├── store/                  # repository layer: GORM only, one struct per table group, no rules
 │   ├── store.go            #   Store{Folders, Sources, Questions, …} + InTx(func(*Store) error)
 │   └── *.go
@@ -199,7 +198,8 @@ Steps, in order:
 1. **Upgrade Go** to 1.27.4 (`go.mod`, `Dockerfile` → `golang:1.27-alpine`) and run `go mod tidy`.
 2. **Characterisation tests.** Before changing structure, write HTTP tests (`httptest` + the real Chi router + a temporary SQLite DB) that record what every endpoint does today.
 3. **Refactor, one domain per commit**, into `handlers/` → `services/` → `store/` with explicit wiring from `main.go`. No behaviour changes; the step 2 tests must pass unchanged after every commit.
-4. **Fix known bugs, one commit each, each with a test:** missing transactions on multi-step writes and deletes, ignored DB errors, `CreateFolder` letting the client set the ID, `CreateQuiz` not checking that questions belong to the notebook.
+4. **Fix known bugs, one commit each, each with a test:** missing transactions on multi-step writes and deletes (done, with rollback tests), ignored DB errors (done during the refactor), `CreateFolder` letting the client set the ID (done), a missing or invalid import file returning 500 instead of 400, a malformed notebook update being silently ignored. `CreateQuiz` not checking question ownership became moot: saved quizzes were removed (frontend, backend, then the tables).
+4b. **Schema migrations with goose.** goose replaces `AutoMigrate`: a baseline migration of the live schema, then one migration per change (the first drops the saved-quiz tables). A test fails if the migrations and the models drift apart.
 5. **New write path:** `Validate` (§3.2.1), an `external_id` column, duplicate detection, and `AddQuestions` in one transaction. `ImportJSON` becomes a thin wrapper.
 
 **Check:** the app works as before; `go test ./...` passes; importing the same file twice adds 0 questions; a file with one bad question stores nothing and shows the error.
@@ -216,6 +216,9 @@ Steps, in order:
 | Bug fixes | After the refactor, one commit each | Each commit either moves code or changes behaviour, never both, so any regression points to its cause | Fixing during the move |
 | Safety net | HTTP characterisation tests before the refactor | Proves the API behaves the same before and after | Service tests only (nothing checks the API stays the same) |
 | Duplicates | Match on `external_id` when present, otherwise on normalised question text within the same source | Covers retries, re-imports and the 500 existing questions, which have no stored id | Text only (rewording counts as new; id unused); id only (existing questions can't be matched) |
+| Saved quizzes | Removed (UI, API, tables) | Quizzes are always built on the fly; the assistant's job is writing questions, not assembling quizzes. One saved quiz existed and had never been played | Keeping them; validating their question lists |
+| MCP "generate quizzes" | Generate questions only | Follows from removing saved quizzes; you build quick quizzes in the app | A tool that starts a ready-to-play attempt |
+| Schema migrations | goose, as the only way: embedded SQL migrations run at startup; `AutoMigrate` removed | Shrinking the schema needs explicit migrations; goose embeds in the single binary and allows Go migrations later. A test catches model/migration drift | golang-migrate (most widely used, SQL only); Atlas (generates migrations from GORM models, more tooling); `AutoMigrate` plus ad-hoc SQL (two mechanisms) |
 | Go version | 1.27.4 | Newest supported release; the SDK needs at least 1.25, and 1.25 is no longer supported | 1.25 (unsupported) |
 
 All 9 JSON files in `data/` and all 500 questions in the database already pass the planned validation rules, so strict validation won't reject existing content.
@@ -235,23 +238,17 @@ All 9 JSON files in `data/` and all 500 questions in the database already pass t
 - Test with `mcp.NewInMemoryTransports()`: connect a real `mcp.Client` to your server in-process and call tools as a host would. Cover these cases: a bad item returns `isError` with that item's index; the same `add_questions` call twice gives `skipped_duplicates`; `dry_run` stores nothing; an unknown notebook name returns the list of near matches.
 - Connect a real host: `claude mcp add quiz -- /path/to/quiz-app mcp` (with `DB_PATH` set).
 - **Exercise:** ask Claude Code to create a notebook and write 10 questions from a page of notes. Read the tool calls it makes. Did it check first? Did it fix its own errors?
-- **Check:** the new notebook and source show up in the app on your phone, and a quiz built from them in the UI plays correctly.
+- **Check:** the new notebook and source show up in the app on your phone, and a quick quiz built from them plays correctly.
 
-### Phase 4: Generating quizzes
-**Learn:** letting the model ask for an outcome instead of a list of IDs.
-- Implement `create_quiz` with both input forms (IDs or criteria). Return a short summary of the questions chosen and the app link.
-- Test: criteria give the right count; topics and `wrong_only` are applied; question IDs from another notebook are rejected.
-- **Check:** "build a 10-question exam quiz on IAM from my weak topics" creates a quiz you can play in the app.
-
-### Phase 5: Streamable HTTP inside the main server
+### Phase 4: Streamable HTTP inside the main server
 **Learn:** HTTP transport, sessions vs stateless mode, DNS-rebinding protection.
 - `mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return srv }, &mcp.StreamableHTTPOptions{...})`, mounted at `/mcp` in `main.go`.
-- Decide **stateful or stateless**. Stateless (`Stateless: true`, each request is independent) is simpler and survives restarts. Stateful is needed only for server→client requests such as elicitation. Recommendation: **stateless now.** Everything worth keeping is already in SQLite. Revisit in Phase 7.
+- Decide **stateful or stateless**. Stateless (`Stateless: true`, each request is independent) is simpler and survives restarts. Stateful is needed only for server→client requests such as elicitation. Recommendation: **stateless now.** Everything worth keeping is already in SQLite. Revisit in Phase 6.
 - The SDK has built-in localhost/DNS-rebinding protection (`DisableLocalhostProtection`). Behind Caddy, with Host `quizz.dev.m4.casa`, check whether it blocks requests. Learn what it protects against before you disable anything.
 - Same `mcpserver.New()` as Phase 2. Only the transport changes (Lesson 3). The quiz-app can't see files on your laptop, which is why `add_questions` takes inline JSON instead of a path.
 - **Check:** `claude mcp add --transport http quiz http://127.0.0.1:5173/mcp` works, and the Inspector works over HTTP.
 
-### Phase 6: Security
+### Phase 5: Security
 **Learn:** MCP's threat model for a server that writes.
 - **Who can reach `/mcp`?** The UI has no auth because only you use it on your network. `/mcp` lets an automated agent write to your library. Choose one:
   - (a) Don't route `/mcp` through Caddy; only local access via `127.0.0.1`. Simplest.
@@ -262,7 +259,7 @@ All 9 JSON files in `data/` and all 500 questions in the database already pass t
 - **Limits:** cap questions per call, string lengths, and notebooks or sources created per call.
 - **Check:** a request to `/mcp` without the token (b) or from outside the Pi (a) is refused.
 
-### Phase 7: Resources, prompts and confirmation
+### Phase 6: Resources, prompts and confirmation
 **Learn:** the other two primitives; client-side features.
 - Add the resources (§3.3), including the `quiz://notebooks/{id}` template, and the prompts (§3.4).
 - Add a `CompletionHandler` so prompt arguments autocomplete notebook and source names.
@@ -270,9 +267,9 @@ All 9 JSON files in `data/` and all 500 questions in the database already pass t
 - Update the `import-ace-study-guide` skill to end with `create_source` instead of writing a file (§1.5).
 - **Check:** `/generate-questions` appears as a slash command in Claude Code; the skill imports a chapter without touching `data/`.
 
-### Phase 8: Evaluate the design
+### Phase 7: Evaluate the design
 **Learn:** tools are a UI for a model, so test them the way you'd test a UI.
-- Write about 10 realistic requests ("new notebook for Terraform Associate, a group per objective", "extract chapter 5's questions", "add 10 harder questions on IAM conditions", "20-question exam from my weak topics"). Run each in Claude Code and record: was the right tool chosen, how many calls did it take, did validation catch bad questions, did it create duplicates, did it recover from errors.
+- Write about 10 realistic requests ("new notebook for Terraform Associate, a group per objective", "extract chapter 5's questions", "add 10 harder questions on IAM conditions", "write 10 questions on my weakest topic"). Run each in Claude Code and record: was the right tool chosen, how many calls did it take, did validation catch bad questions, did it create duplicates, did it recover from errors.
 - Improve descriptions, schemas and error messages based on what you see. This loop is where most MCP quality comes from.
 - Update `agents.md` with the MCP section (tools, how to run, the security decision).
 

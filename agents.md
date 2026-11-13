@@ -18,16 +18,17 @@ quiz-app/
 ├── backend/
 │   ├── main.go               # wiring: db.Open → store → services → handlers; router; port env var (default 8090)
 │   ├── api_test.go           # HTTP tests for every endpoint (real router + temp SQLite)
-│   ├── db/db.go              # db.Open: connect, pragmas, auto-migrate
+│   ├── db/                   # db.Open: connect, pragmas, run goose migrations
+│   │   └── migrations/       # numbered SQL migrations (goose), embedded in the binary
 │   ├── models/models.go      # GORM structs, shared by all layers
 │   ├── opt/opt.go            # opt.Field[T]: "not sent" vs "sent as null" for partial updates
 │   ├── handlers/             # REST layer: parse request → one service call → JSON
 │   │   ├── api.go            # API struct, writeError (domain error → status), decode, idParam
 │   │   ├── routes.go         # every /api route
-│   │   └── <domain>.go       # folders, datasource_folders, datasources, quizzes, attempts, flagged, analytics
+│   │   └── <domain>.go       # folders, datasource_folders, datasources, attempts, flagged, analytics
 │   ├── services/             # rules: validation, defaults, orchestration; one service per domain
 │   │   ├── errors.go         # ErrNotFound, *ValidationError, *ConflictError
-│   │   └── <domain>.go       # notebooks, groups, sources (incl. import), questions, quizzes, attempts, analytics
+│   │   └── <domain>.go       # notebooks, groups, sources (incl. import), questions, attempts, analytics
 │   └── store/                # repository layer: all GORM queries, no rules
 │       ├── store.go          # Store{Folders, Groups, …} + InTx for transactions
 │       └── <table group>.go
@@ -48,66 +49,70 @@ quiz-app/
 
 ## Data Models
 
+UI names: a **notebook** is a `Folder`, a **group** is a `DataSourceFolder`, a **source** is a `DataSource`.
+
 ```
-DataSource     id, folder_id, name, description, file_path, format, imported_at, question_count
-Question       id, data_source_id, content, explanation, topic, type("mcq")
-Choice         id, question_id, label(A/B/C/D), content, is_correct
-Folder         id, name, description, color, created_at
-Quiz           id, folder_id, name, mode, created_at          ← saved/named quiz
-QuizQuestion   id, quiz_id, question_id, position             ← canonical order for a Quiz
-Attempt        id, folder_id, quiz_id(nullable), mode, started_at, completed_at, score, total
-AttemptQ       id, attempt_id, question_id, position          ← actual order for this play-through
-Response       id, attempt_id, question_id, choice_id, is_correct, answered_at
+Folder            id, parent_id(nullable), name, description, color, created_at   ← notebook; nests
+DataSourceFolder  id, folder_id, parent_id(nullable), name, description, created_at ← group of sources; nests
+DataSource        id, folder_id, data_source_folder_id(nullable), name, description,
+                  file_path, format, imported_at, question_count                  ← source (question bank)
+Question          id, data_source_id, content, explanation, topic, type("mcq"), flagged
+Choice            id, question_id, label(A–F), content, is_correct
+Attempt           id, folder_id, mode, started_at, completed_at, score, total     ← one quick quiz
+AttemptQ          id, attempt_id, question_id, position                          ← question order in an attempt
+Response          id, attempt_id, question_id, choice_id, is_correct, answered_at
+FlaggedQuestion   id, attempt_id, question_id, note, created_at                   ← unique per (attempt, question)
 ```
 
-`Attempt.quiz_id` is NULL for ephemeral (Quick Quiz) attempts.
+There are no saved quizzes: every quiz is built on the fly as an attempt.
 
 ## API Routes
 
+All routes are registered in `backend/handlers/routes.go`.
+
 ```
-# Folders
+# Notebooks
 GET    /api/folders
-POST   /api/folders
-PUT    /api/folders/{id}
-DELETE /api/folders/{id}
+POST   /api/folders                            body: {name, description, color, parent_id}
+PUT    /api/folders/{id}                       partial: missing fields kept, parent_id: null moves to top level
+DELETE /api/folders/{id}                       deletes nested notebooks and everything in them
 GET    /api/folders/{id}/analytics
 
-# Data Sources
+# Groups
+GET    /api/folders/{fid}/datasource-folders
+POST   /api/folders/{fid}/datasource-folders   body: {name, description, parent_id}
+PATCH  /api/datasource-folders/{id}            partial; parent_id: null moves to top level
+DELETE /api/datasource-folders/{id}?cascade=   409 {error, child_folder_count, datasource_count} if not empty
+
+# Sources
 GET    /api/folders/{fid}/datasources
-POST   /api/folders/{fid}/datasources/import   body: {name, description, file_path}
+POST   /api/folders/{fid}/datasources/import   body: {name, description, file_path, parent_id}
+PATCH  /api/datasources/{id}                   partial; data_source_folder_id: null takes it out of its group
 DELETE /api/datasources/{id}
 
-# Questions (for quiz/attempt creation UI)
-GET    /api/questions?datasource=&topic=(repeatable)&wrong_only=&flagged_only=&filter_combinator=and|or&limit=
-GET    /api/topics?datasource=
+# Questions (for building quick quizzes)
+GET    /api/questions?folder=&datasource=1,2&datasource_folder=&topic=(repeatable)&wrong_only=&flagged_only=&filter_combinator=and|or&limit=
+GET    /api/topics?datasource=&datasource_folder=
 
-# Saved Quizzes
-GET    /api/folders/{fid}/quizzes
-POST   /api/folders/{fid}/quizzes              body: {name, mode, question_ids}
-DELETE /api/quizzes/{id}
-GET    /api/quizzes/{id}
-
-# Play saved quizzes
-POST   /api/quizzes/{id}/play                  body: {mode?}   → Attempt
-POST   /api/quizzes/{id}/retake                body: {mode?}   → Attempt (shuffled)
-
-# Ephemeral attempt (Quick Quiz)
-POST   /api/folders/{fid}/attempts             body: {mode, question_ids}
-
-# In-progress resume
-GET    /api/folders/{fid}/attempts/active
-
-# Attempt detail + actions
-GET    /api/attempts/{id}                      → {attempt, questions[], responses[]}
-POST   /api/attempts/{id}/responses            body: {question_id, choice_id}
+# Quick quiz (attempt)
+POST   /api/folders/{fid}/attempts             body: {mode, question_ids} or {mode, count, datasources,
+                                                     datasource_folders, topics, wrong_only, flagged_only, filter_combinator}
+GET    /api/folders/{fid}/attempts/active      unfinished attempts, for resuming
+GET    /api/attempts/{id}                      → {attempt, questions[], responses[], flagged[]}
+DELETE /api/attempts/{id}
+POST   /api/attempts/{id}/responses            body: {question_id, choice_id}; answering twice returns the first answer
 PATCH  /api/attempts/{id}/complete
+
+# Flags
+POST   /api/attempts/{aid}/flagged-questions   body: {question_id}
+DELETE /api/attempts/{aid}/flagged-questions/{qid}
 ```
 
 ## Quiz Modes
 
 - **practice** — after each answer: correct choice highlighted green, wrong red, explanation shown
 - **exam** — no feedback during the quiz; results shown only at the end
-- **review** — same UX as practice; intended for wrong-answer retakes
+- **review** — same UX as practice; used by "Redo misses" on the results page
 
 `isPractice` in the frontend: `mode === 'practice' || mode === 'review'`
 
@@ -126,11 +131,11 @@ PATCH  /api/attempts/{id}/complete
 
 - **Layers**: `handlers` → `services` → `store`. Handlers do HTTP only and never import `store`, `db` or GORM. Services hold the rules and never import `net/http` or GORM. Stores hold every query and no rules. Notebooks are `models.Folder`, groups are `models.DataSourceFolder`, sources are `models.DataSource`.
 - **Wiring**: no globals. `newApp` in `main.go` builds store → services → `handlers.API`; tests use the same function with a temporary database.
-- **Errors**: services return domain errors (`services.ErrNotFound`, often wrapped as `fmt.Errorf("quiz %w", ErrNotFound)`; `*ValidationError`; `*ConflictError`). Handlers pass them to `writeError`, the only place that picks status codes. Error bodies are plain text because the frontend shows them as-is (409 conflicts are JSON).
+- **Errors**: services return domain errors (`services.ErrNotFound`, often wrapped as `fmt.Errorf("choice %w", ErrNotFound)`; `*ValidationError`; `*ConflictError`). Handlers pass them to `writeError`, the only place that picks status codes. Error bodies are plain text because the frontend shows them as-is (409 conflicts are JSON).
 - **Inputs**: each service method takes its own input struct, which handlers decode the request into, so clients can't set fields like `id`. Use `opt.Field` where "not sent" and `null` must differ.
 - **Transactions**: `store.InTx(ctx, func(tx *store.Store) error {…})` runs everything inside in one transaction.
 - **JSON responses**: `jsonOK(w, v)` / `writeJSON(w, status, v)` in `handlers/api.go`.
-- **GORM**: add new models to the `AutoMigrate` call in `db/db.go`.
+- **Schema changes**: goose owns the schema; AutoMigrate is not used. Add the next numbered file in `backend/db/migrations/` (`-- +goose Up` / `-- +goose Down`) and update the struct in `models/models.go` (and `models.All()` for a new table). `TestSchemaMatchesModels` fails until the two agree. Never edit a migration that has already run on the live database.
 - **Router param names**: folder ID is `{fid}` when scoped under a folder resource, `{id}` otherwise.
 
 ## Data Import Format
@@ -160,7 +165,7 @@ PATCH  /api/attempts/{id}/complete
 
 - **score_over_time**: `[{date, score, total, pct}]` — one entry per completed attempt, chronological
 - **weak_topics**: `[{topic, wrong, total, wrong_pct}]` — aggregated across all folder attempts, sorted by wrong% desc
-- **history**: `[{attempt_id, quiz_name, mode, score, total, completed_at}]`
+- **history**: `[{attempt_id, mode, score, total, completed_at}]`
 - **due_for_review**: questions wrong ≥ 2 times with no correct answer in the last 7 days
 
 ## Running Locally
