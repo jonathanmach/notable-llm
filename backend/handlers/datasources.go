@@ -1,11 +1,13 @@
 package handlers
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"quiz-app/backend/db"
 	"quiz-app/backend/models"
 	"quiz-app/backend/services"
+	"quiz-app/backend/store"
 	"strconv"
 	"strings"
 
@@ -24,6 +26,19 @@ func parseIDList(s string) []int {
 		}
 	}
 	return ids
+}
+
+// expandDataSourceFolders returns the ids of every source inside the given
+// groups. Temporary: used by handlers that haven't moved to services yet.
+func expandDataSourceFolders(ids []int) []uint {
+	var groupIDs []uint
+	for _, v := range ids {
+		if v > 0 {
+			groupIDs = append(groupIDs, uint(v))
+		}
+	}
+	out, _ := store.New(db.DB).Groups.SourceIDsUnder(context.Background(), groupIDs)
+	return out
 }
 
 func ListDataSources(w http.ResponseWriter, r *http.Request) {

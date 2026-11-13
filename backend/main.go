@@ -50,6 +50,7 @@ func newApp(gdb *gorm.DB) *handlers.API {
 	st := store.New(gdb)
 	return handlers.New(handlers.Services{
 		Notebooks: services.NewNotebooks(st),
+		Groups:    services.NewGroups(st),
 	})
 }
 

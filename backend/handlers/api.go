@@ -17,15 +17,17 @@ import (
 // Services are the dependencies of the REST layer.
 type Services struct {
 	Notebooks *services.Notebooks
+	Groups    *services.Groups
 }
 
 // API holds the services that the HTTP handlers call.
 type API struct {
 	notebooks *services.Notebooks
+	groups    *services.Groups
 }
 
 func New(s Services) *API {
-	return &API{notebooks: s.Notebooks}
+	return &API{notebooks: s.Notebooks, groups: s.Groups}
 }
 
 func jsonOK(w http.ResponseWriter, v any) {

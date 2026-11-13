@@ -18,10 +18,10 @@ func (a *API) Routes(r chi.Router) {
 	r.Delete("/datasources/{id}", DeleteDataSource)
 
 	// Groups (nested containers for sources within a notebook)
-	r.Get("/folders/{fid}/datasource-folders", ListDataSourceFolders)
-	r.Post("/folders/{fid}/datasource-folders", CreateDataSourceFolder)
-	r.Patch("/datasource-folders/{id}", UpdateDataSourceFolder)
-	r.Delete("/datasource-folders/{id}", DeleteDataSourceFolder)
+	r.Get("/folders/{fid}/datasource-folders", a.ListDataSourceFolders)
+	r.Post("/folders/{fid}/datasource-folders", a.CreateDataSourceFolder)
+	r.Patch("/datasource-folders/{id}", a.UpdateDataSourceFolder)
+	r.Delete("/datasource-folders/{id}", a.DeleteDataSourceFolder)
 
 	// Questions + topics (for quiz/attempt creation)
 	r.Get("/questions", ListQuestions)

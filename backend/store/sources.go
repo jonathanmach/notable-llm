@@ -42,3 +42,11 @@ func (s *SourceStore) DeleteWithQuestions(ctx context.Context, ids []uint) error
 	}
 	return db.Where("id IN ?", ids).Delete(&models.DataSource{}).Error
 }
+
+// IDsInGroups returns the ids of the sources placed directly in the given
+// groups.
+func (s *SourceStore) IDsInGroups(ctx context.Context, groupIDs []uint) ([]uint, error) {
+	var ids []uint
+	err := s.db.WithContext(ctx).Model(&models.DataSource{}).Where("data_source_folder_id IN ?", groupIDs).Pluck("id", &ids).Error
+	return ids, err
+}
