@@ -9,7 +9,7 @@ func (a *API) Routes(r chi.Router) {
 	r.Post("/folders", a.CreateFolder)
 	r.Put("/folders/{id}", a.UpdateFolder)
 	r.Delete("/folders/{id}", a.DeleteFolder)
-	r.Get("/folders/{id}/analytics", GetFolderAnalytics)
+	r.Get("/folders/{id}/analytics", a.GetFolderAnalytics)
 
 	// Sources (notebook-scoped)
 	r.Get("/folders/{fid}/datasources", a.ListDataSources)

@@ -25,6 +25,7 @@ type Store struct {
 	Questions *QuestionStore
 	Quizzes   *QuizStore
 	Attempts  *AttemptStore
+	Stats     *StatsStore
 }
 
 // New returns a Store that runs queries on db.
@@ -37,6 +38,7 @@ func New(db *gorm.DB) *Store {
 		Questions: &QuestionStore{db: db},
 		Quizzes:   &QuizStore{db: db},
 		Attempts:  &AttemptStore{db: db},
+		Stats:     &StatsStore{db: db},
 	}
 }
 
