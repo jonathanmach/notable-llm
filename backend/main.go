@@ -27,8 +27,20 @@ func main() {
 
 	db.Init(dbPath)
 
+	staticDir := filepath.Join(filepath.Dir(os.Args[0]), "static")
+	r := newRouter(staticDir, true)
+
+	fmt.Printf("Quiz API listening on :%s\n", port)
+	log.Fatal(http.ListenAndServe(":"+port, r))
+}
+
+// newRouter builds the HTTP router: middleware, the frontend (when staticDir
+// exists) and the /api routes. Tests call it directly with logging off.
+func newRouter(staticDir string, logRequests bool) http.Handler {
 	r := chi.NewRouter()
-	r.Use(middleware.Logger)
+	if logRequests {
+		r.Use(middleware.Logger)
+	}
 	r.Use(middleware.Recoverer)
 	r.Use(cors.Handler(cors.Options{
 		AllowedOrigins: []string{"*"},
@@ -37,7 +49,6 @@ func main() {
 	}))
 
 	// Serve embedded frontend if static dir exists (Docker production build)
-	staticDir := filepath.Join(filepath.Dir(os.Args[0]), "static")
 	if info, err := os.Stat(staticDir); err == nil && info.IsDir() {
 		// Alpine ships no MIME table entry for the PWA manifest.
 		_ = mime.AddExtensionType(".webmanifest", "application/manifest+json")
@@ -110,6 +121,5 @@ func main() {
 		r.Delete("/attempts/{aid}/flagged-questions/{qid}", handlers.DeleteFlag)
 	})
 
-	fmt.Printf("Quiz API listening on :%s\n", port)
-	log.Fatal(http.ListenAndServe(":"+port, r))
+	return r
 }
