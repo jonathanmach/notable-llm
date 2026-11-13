@@ -7,7 +7,7 @@ COPY frontend/ ./
 RUN npm run build
 
 # Stage 2: Go dependencies shared by backend build and dev containers
-FROM golang:1.23-alpine AS backend-base
+FROM golang:1.27-alpine AS backend-base
 RUN apk add --no-cache gcc musl-dev
 WORKDIR /app/backend
 COPY backend/go.mod backend/go.sum ./
