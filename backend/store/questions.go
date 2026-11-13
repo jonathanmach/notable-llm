@@ -13,20 +13,21 @@ type QuestionStore struct{ db *gorm.DB }
 // Create inserts a question and then its choices (q.Choices), setting each
 // choice's QuestionID.
 func (s *QuestionStore) Create(ctx context.Context, q *models.Question) error {
-	db := s.db.WithContext(ctx)
 	choices := q.Choices
 	q.Choices = nil
-	if err := db.Create(q).Error; err != nil {
-		return err
-	}
-	for i := range choices {
-		choices[i].QuestionID = q.ID
-		if err := db.Create(&choices[i]).Error; err != nil {
+	defer func() { q.Choices = choices }()
+	return s.db.WithContext(ctx).Transaction(func(db *gorm.DB) error {
+		if err := db.Create(q).Error; err != nil {
 			return err
 		}
-	}
-	q.Choices = choices
-	return nil
+		for i := range choices {
+			choices[i].QuestionID = q.ID
+			if err := db.Create(&choices[i]).Error; err != nil {
+				return err
+			}
+		}
+		return nil
+	})
 }
 
 // QuestionFilter selects questions. Empty fields don't filter.

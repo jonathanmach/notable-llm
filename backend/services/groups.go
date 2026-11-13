@@ -5,8 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"quiz-app/backend/models"
+	"quiz-app/backend/opt"
 	"quiz-app/backend/store"
-	"slices"
 	"time"
 )
 
@@ -51,13 +51,12 @@ func (g *Groups) Create(ctx context.Context, notebookID uint, in CreateGroupInpu
 	return grp, nil
 }
 
-// UpdateGroupInput changes the fields that are non-nil. ClearParent moves the
-// group to the top level of its notebook and wins over ParentID.
+// UpdateGroupInput changes only the fields that are Set. ParentID set to nil
+// moves the group to the top level of its notebook.
 type UpdateGroupInput struct {
-	Name        *string `json:"name"`
-	Description *string `json:"description"`
-	ParentID    *uint   `json:"parent_id"`
-	ClearParent bool    `json:"clear_parent"`
+	Name        opt.Field[string] `json:"name"`
+	Description opt.Field[string] `json:"description"`
+	ParentID    opt.Field[*uint]  `json:"parent_id"`
 }
 
 func (g *Groups) Update(ctx context.Context, id uint, in UpdateGroupInput) (*models.DataSourceFolder, error) {
@@ -65,30 +64,18 @@ func (g *Groups) Update(ctx context.Context, id uint, in UpdateGroupInput) (*mod
 	if err != nil {
 		return nil, err
 	}
-	if in.Name != nil {
-		grp.Name = *in.Name
-	}
-	if in.Description != nil {
-		grp.Description = *in.Description
-	}
-	if in.ClearParent {
-		grp.ParentID = nil
-	} else if in.ParentID != nil {
-		if *in.ParentID == grp.ID {
-			return nil, invalid("folder cannot be its own parent")
-		}
-		if err := g.checkParent(ctx, grp.FolderID, *in.ParentID, "invalid parent"); err != nil {
+	if in.ParentID.Set && in.ParentID.Value != nil {
+		parentID := *in.ParentID.Value
+		if err := g.checkParent(ctx, grp.FolderID, parentID, "invalid parent"); err != nil {
 			return nil, err
 		}
-		ancestors, err := g.store.Groups.AncestorIDs(ctx, *in.ParentID)
-		if err != nil {
+		if err := checkMove(ctx, grp.ID, parentID, g.store.Groups.AncestorIDs); err != nil {
 			return nil, err
 		}
-		if slices.Contains(ancestors, grp.ID) {
-			return nil, invalid("move would create a cycle")
-		}
-		grp.ParentID = in.ParentID
 	}
+	in.Name.Apply(&grp.Name)
+	in.Description.Apply(&grp.Description)
+	in.ParentID.Apply(&grp.ParentID)
 	if err := g.store.Groups.Save(ctx, grp); err != nil {
 		return nil, fmt.Errorf("save group: %w", err)
 	}
@@ -98,29 +85,30 @@ func (g *Groups) Update(ctx context.Context, id uint, in UpdateGroupInput) (*mod
 // Delete removes a group. A group that contains other groups or sources is
 // only deleted when cascade is true, and then everything inside goes too.
 func (g *Groups) Delete(ctx context.Context, id uint, cascade bool) error {
-	s := g.store
-	if _, err := s.Groups.Get(ctx, id); err != nil {
-		return err
-	}
-	subtree, err := s.Groups.SubtreeIDs(ctx, id)
-	if err != nil {
-		return err
-	}
-	sourceIDs, err := s.Sources.IDsInGroups(ctx, subtree)
-	if err != nil {
-		return err
-	}
-	childGroups := len(subtree) - 1
-	if !cascade && (childGroups > 0 || len(sourceIDs) > 0) {
-		return &ConflictError{
-			Message: "folder not empty",
-			Details: map[string]any{"child_folder_count": childGroups, "datasource_count": len(sourceIDs)},
+	return g.store.InTx(ctx, func(s *store.Store) error {
+		if _, err := s.Groups.Get(ctx, id); err != nil {
+			return err
 		}
-	}
-	if err := s.Sources.DeleteWithQuestions(ctx, sourceIDs); err != nil {
-		return err
-	}
-	return s.Groups.Delete(ctx, subtree)
+		subtree, err := s.Groups.SubtreeIDs(ctx, id)
+		if err != nil {
+			return err
+		}
+		sourceIDs, err := s.Sources.IDsInGroups(ctx, subtree)
+		if err != nil {
+			return err
+		}
+		childGroups := len(subtree) - 1
+		if !cascade && (childGroups > 0 || len(sourceIDs) > 0) {
+			return &ConflictError{
+				Message: "folder not empty",
+				Details: map[string]any{"child_folder_count": childGroups, "datasource_count": len(sourceIDs)},
+			}
+		}
+		if err := s.Sources.DeleteWithQuestions(ctx, sourceIDs); err != nil {
+			return err
+		}
+		return s.Groups.Delete(ctx, subtree)
+	})
 }
 
 // checkParent fails with msg unless parentID is a group in notebookID.

@@ -16,6 +16,8 @@ import (
 	"path/filepath"
 	"quiz-app/backend/db"
 	"testing"
+
+	"gorm.io/gorm"
 )
 
 // ---- test harness ----------------------------------------------------------
@@ -24,6 +26,7 @@ type api struct {
 	t   *testing.T
 	srv http.Handler
 	dir string
+	db  *gorm.DB
 }
 
 func newAPI(t *testing.T) *api {
@@ -38,7 +41,7 @@ func newAPI(t *testing.T) *api {
 			sqlDB.Close()
 		}
 	})
-	return &api{t: t, srv: newRouter(newApp(gdb), filepath.Join(dir, "no-static"), false), dir: dir}
+	return &api{t: t, srv: newRouter(newApp(gdb), filepath.Join(dir, "no-static"), false), dir: dir, db: gdb}
 }
 
 // do sends a request and returns the status code and raw body.
@@ -210,6 +213,9 @@ func TestFolders_UpdateErrors(t *testing.T) {
 	if code, _ := a.do("PUT", fmt.Sprintf("/api/folders/%d", parent), obj{"parent_id": child}); code != 400 {
 		t.Errorf("cycle: %d, want 400", code)
 	}
+	if code, _ := a.do("PUT", fmt.Sprintf("/api/folders/%d", child), obj{"parent_id": 999}); code != 400 {
+		t.Errorf("missing parent: %d, want 400", code)
+	}
 }
 
 func TestFolders_CreateIgnoresClientIDAndTime(t *testing.T) {
@@ -298,9 +304,9 @@ func TestGroups_CreateListUpdate(t *testing.T) {
 	if code, _ := a.do("PATCH", g1p, obj{"parent_id": g2["id"]}); code != 400 {
 		t.Errorf("cycle: %d", code)
 	}
-	a.json("PATCH", g2p, obj{"clear_parent": true}, 200, &upd)
+	a.json("PATCH", g2p, obj{"parent_id": nil}, 200, &upd)
 	if upd["parent_id"] != nil {
-		t.Fatalf("clear_parent: %v", upd)
+		t.Fatalf("clear parent: %v", upd)
 	}
 	if code, _ := a.do("PATCH", "/api/datasource-folders/999", obj{"name": "x"}); code != 404 {
 		t.Errorf("missing: %d", code)
@@ -409,9 +415,9 @@ func TestSources_UpdateAndDelete(t *testing.T) {
 	if upd["name"] != "renamed" || upd["description"] != "d" || num(upd["data_source_folder_id"]) != num(g["id"]) {
 		t.Fatalf("update: %v", upd)
 	}
-	a.json("PATCH", dsp, obj{"clear_folder": true}, 200, &upd)
+	a.json("PATCH", dsp, obj{"data_source_folder_id": nil}, 200, &upd)
 	if upd["data_source_folder_id"] != nil {
-		t.Fatalf("clear_folder: %v", upd)
+		t.Fatalf("clear group: %v", upd)
 	}
 	if code, _ := a.do("PATCH", "/api/datasources/999", obj{"name": "x"}); code != 404 {
 		t.Errorf("missing: %d", code)

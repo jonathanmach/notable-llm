@@ -24,3 +24,11 @@ func (f *Field[T]) UnmarshalJSON(b []byte) error {
 	f.Set = true
 	return json.Unmarshal(b, &f.Value)
 }
+
+// Apply copies the value into dst when the field was set and leaves dst alone
+// otherwise.
+func (f Field[T]) Apply(dst *T) {
+	if f.Set {
+		*dst = f.Value
+	}
+}

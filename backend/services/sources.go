@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"quiz-app/backend/models"
+	"quiz-app/backend/opt"
 	"quiz-app/backend/store"
 	"time"
 )
@@ -80,43 +81,50 @@ func (s *Sources) ImportFile(ctx context.Context, notebookID uint, in ImportSour
 		Format:             "json",
 		ImportedAt:         time.Now(),
 	}
-	if err := s.store.Sources.Create(ctx, ds); err != nil {
-		return nil, fmt.Errorf("create datasource: %w", err)
-	}
-	for _, it := range items {
-		q := &models.Question{
-			DataSourceID: ds.ID,
-			Content:      it.Question,
-			Explanation:  it.Explanation,
-			Topic:        it.Topic,
-			Type:         "mcq",
-			Flagged:      it.Flagged,
+	// Create the source and all its questions together: a failure part way
+	// through must not leave a half-imported source behind.
+	err = s.store.InTx(ctx, func(tx *store.Store) error {
+		if err := tx.Sources.Create(ctx, ds); err != nil {
+			return fmt.Errorf("create datasource: %w", err)
 		}
-		for i, opt := range it.Options {
-			label := "?"
-			if i < len(choiceLabels) {
-				label = choiceLabels[i]
+		for _, it := range items {
+			q := &models.Question{
+				DataSourceID: ds.ID,
+				Content:      it.Question,
+				Explanation:  it.Explanation,
+				Topic:        it.Topic,
+				Type:         "mcq",
+				Flagged:      it.Flagged,
 			}
-			q.Choices = append(q.Choices, models.Choice{Label: label, Content: opt, IsCorrect: i == it.Correct})
+			for i, opt := range it.Options {
+				label := "?"
+				if i < len(choiceLabels) {
+					label = choiceLabels[i]
+				}
+				q.Choices = append(q.Choices, models.Choice{Label: label, Content: opt, IsCorrect: i == it.Correct})
+			}
+			if err := tx.Questions.Create(ctx, q); err != nil {
+				return fmt.Errorf("create question: %w", err)
+			}
 		}
-		if err := s.store.Questions.Create(ctx, q); err != nil {
-			return nil, fmt.Errorf("create question: %w", err)
+		ds.QuestionCount = len(items)
+		if err := tx.Sources.Save(ctx, ds); err != nil {
+			return fmt.Errorf("save datasource: %w", err)
 		}
-	}
-	ds.QuestionCount = len(items)
-	if err := s.store.Sources.Save(ctx, ds); err != nil {
-		return nil, fmt.Errorf("save datasource: %w", err)
+		return nil
+	})
+	if err != nil {
+		return nil, err
 	}
 	return ds, nil
 }
 
-// UpdateSourceInput changes the fields that are non-nil. ClearGroup takes the
-// source out of its group and wins over GroupID.
+// UpdateSourceInput changes only the fields that are Set. GroupID set to nil
+// takes the source out of its group.
 type UpdateSourceInput struct {
-	Name        *string `json:"name"`
-	Description *string `json:"description"`
-	GroupID     *uint   `json:"data_source_folder_id"`
-	ClearGroup  bool    `json:"clear_folder"`
+	Name        opt.Field[string] `json:"name"`
+	Description opt.Field[string] `json:"description"`
+	GroupID     opt.Field[*uint]  `json:"data_source_folder_id"`
 }
 
 func (s *Sources) Update(ctx context.Context, id uint, in UpdateSourceInput) (*models.DataSource, error) {
@@ -124,24 +132,18 @@ func (s *Sources) Update(ctx context.Context, id uint, in UpdateSourceInput) (*m
 	if err != nil {
 		return nil, err
 	}
-	if in.Name != nil {
-		ds.Name = *in.Name
-	}
-	if in.Description != nil {
-		ds.Description = *in.Description
-	}
-	if in.ClearGroup {
-		ds.DataSourceFolderID = nil
-	} else if in.GroupID != nil {
-		g, err := s.store.Groups.Get(ctx, *in.GroupID)
+	if in.GroupID.Set && in.GroupID.Value != nil {
+		g, err := s.store.Groups.Get(ctx, *in.GroupID.Value)
 		if errors.Is(err, ErrNotFound) || (err == nil && g.FolderID != ds.FolderID) {
 			return nil, invalid("invalid target folder")
 		}
 		if err != nil {
 			return nil, err
 		}
-		ds.DataSourceFolderID = in.GroupID
 	}
+	in.Name.Apply(&ds.Name)
+	in.Description.Apply(&ds.Description)
+	in.GroupID.Apply(&ds.DataSourceFolderID)
 	if err := s.store.Sources.Save(ctx, ds); err != nil {
 		return nil, fmt.Errorf("save datasource: %w", err)
 	}

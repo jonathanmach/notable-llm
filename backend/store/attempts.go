@@ -25,13 +25,14 @@ func (s *AttemptStore) Delete(ctx context.Context, ids []uint) error {
 	if len(ids) == 0 {
 		return nil
 	}
-	db := s.db.WithContext(ctx)
-	for _, m := range []any{&models.Response{}, &models.AttemptQ{}, &models.FlaggedQuestion{}} {
-		if err := db.Where("attempt_id IN ?", ids).Delete(m).Error; err != nil {
-			return err
+	return s.db.WithContext(ctx).Transaction(func(db *gorm.DB) error {
+		for _, m := range []any{&models.Response{}, &models.AttemptQ{}, &models.FlaggedQuestion{}} {
+			if err := db.Where("attempt_id IN ?", ids).Delete(m).Error; err != nil {
+				return err
+			}
 		}
-	}
-	return db.Where("id IN ?", ids).Delete(&models.Attempt{}).Error
+		return db.Where("id IN ?", ids).Delete(&models.Attempt{}).Error
+	})
 }
 
 // LastCompletedForQuiz returns the most recently completed attempt of a saved
@@ -59,16 +60,17 @@ func (s *AttemptStore) Get(ctx context.Context, id uint) (*models.Attempt, error
 
 // Create inserts an attempt and its question order.
 func (s *AttemptStore) Create(ctx context.Context, a *models.Attempt, questionIDs []uint) error {
-	db := s.db.WithContext(ctx)
-	if err := db.Create(a).Error; err != nil {
-		return err
-	}
-	for i, qid := range questionIDs {
-		if err := db.Create(&models.AttemptQ{AttemptID: a.ID, QuestionID: qid, Position: i}).Error; err != nil {
+	return s.db.WithContext(ctx).Transaction(func(db *gorm.DB) error {
+		if err := db.Create(a).Error; err != nil {
 			return err
 		}
-	}
-	return nil
+		for i, qid := range questionIDs {
+			if err := db.Create(&models.AttemptQ{AttemptID: a.ID, QuestionID: qid, Position: i}).Error; err != nil {
+				return err
+			}
+		}
+		return nil
+	})
 }
 
 func (s *AttemptStore) Save(ctx context.Context, a *models.Attempt) error {

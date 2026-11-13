@@ -130,7 +130,6 @@ export interface ImportBody {
 export interface UpdateDataSourceBody {
   name?: string; description?: string
   data_source_folder_id?: number | null
-  clear_folder?: boolean
 }
 
 export interface CreateDataSourceFolderBody {
@@ -140,7 +139,6 @@ export interface CreateDataSourceFolderBody {
 export interface UpdateDataSourceFolderBody {
   name?: string; description?: string
   parent_id?: number | null
-  clear_parent?: boolean
 }
 
 export interface Choice {

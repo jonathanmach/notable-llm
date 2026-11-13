@@ -24,23 +24,24 @@ func (s *SourceStore) DeleteWithQuestions(ctx context.Context, ids []uint) error
 	if len(ids) == 0 {
 		return nil
 	}
-	db := s.db.WithContext(ctx)
-	var qIDs []uint
-	if err := db.Model(&models.Question{}).Where("data_source_id IN ?", ids).Pluck("id", &qIDs).Error; err != nil {
-		return err
-	}
-	if len(qIDs) > 0 {
-		if err := db.Where("question_id IN ?", qIDs).Delete(&models.FlaggedQuestion{}).Error; err != nil {
+	return s.db.WithContext(ctx).Transaction(func(db *gorm.DB) error {
+		var qIDs []uint
+		if err := db.Model(&models.Question{}).Where("data_source_id IN ?", ids).Pluck("id", &qIDs).Error; err != nil {
 			return err
 		}
-		if err := db.Where("question_id IN ?", qIDs).Delete(&models.Choice{}).Error; err != nil {
+		if len(qIDs) > 0 {
+			if err := db.Where("question_id IN ?", qIDs).Delete(&models.FlaggedQuestion{}).Error; err != nil {
+				return err
+			}
+			if err := db.Where("question_id IN ?", qIDs).Delete(&models.Choice{}).Error; err != nil {
+				return err
+			}
+		}
+		if err := db.Where("data_source_id IN ?", ids).Delete(&models.Question{}).Error; err != nil {
 			return err
 		}
-	}
-	if err := db.Where("data_source_id IN ?", ids).Delete(&models.Question{}).Error; err != nil {
-		return err
-	}
-	return db.Where("id IN ?", ids).Delete(&models.DataSource{}).Error
+		return db.Where("id IN ?", ids).Delete(&models.DataSource{}).Error
+	})
 }
 
 // IDsInGroups returns the ids of the sources placed directly in the given

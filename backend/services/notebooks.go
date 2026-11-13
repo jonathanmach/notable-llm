@@ -2,11 +2,11 @@ package services
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"quiz-app/backend/models"
 	"quiz-app/backend/opt"
 	"quiz-app/backend/store"
-	"slices"
 )
 
 // Notebooks manages notebooks (models.Folder): nested containers for groups,
@@ -50,30 +50,21 @@ func (n *Notebooks) Update(ctx context.Context, id uint, in UpdateNotebookInput)
 	if err != nil {
 		return nil, err
 	}
-	if in.Name.Set {
-		f.Name = in.Name.Value
-	}
-	if in.Description.Set {
-		f.Description = in.Description.Value
-	}
-	if in.Color.Set {
-		f.Color = in.Color.Value
-	}
-	if in.ParentID.Set {
-		f.ParentID = in.ParentID.Value
-	}
-	if f.ParentID != nil {
-		if *f.ParentID == f.ID {
-			return nil, invalid("folder cannot be its own parent")
-		}
-		ancestors, err := n.store.Folders.AncestorIDs(ctx, *f.ParentID)
-		if err != nil {
+	if in.ParentID.Set && in.ParentID.Value != nil {
+		parentID := *in.ParentID.Value
+		if _, err := n.store.Folders.Get(ctx, parentID); errors.Is(err, ErrNotFound) {
+			return nil, invalid("invalid parent")
+		} else if err != nil {
 			return nil, err
 		}
-		if slices.Contains(ancestors, f.ID) {
-			return nil, invalid("move would create a cycle")
+		if err := checkMove(ctx, f.ID, parentID, n.store.Folders.AncestorIDs); err != nil {
+			return nil, err
 		}
 	}
+	in.Name.Apply(&f.Name)
+	in.Description.Apply(&f.Description)
+	in.Color.Apply(&f.Color)
+	in.ParentID.Apply(&f.ParentID)
 	if err := n.store.Folders.Save(ctx, f); err != nil {
 		return nil, fmt.Errorf("save notebook: %w", err)
 	}
@@ -83,34 +74,35 @@ func (n *Notebooks) Update(ctx context.Context, id uint, in UpdateNotebookInput)
 // Delete removes a notebook, every notebook nested in it, and everything they
 // contain: groups, sources with their questions, quizzes and attempts.
 func (n *Notebooks) Delete(ctx context.Context, id uint) error {
-	s := n.store
-	folderIDs, err := s.Folders.SubtreeIDs(ctx, id)
-	if err != nil {
-		return err
-	}
-	sourceIDs, err := s.Sources.IDsInFolders(ctx, folderIDs)
-	if err != nil {
-		return err
-	}
-	if err := s.Sources.DeleteWithQuestions(ctx, sourceIDs); err != nil {
-		return err
-	}
-	quizIDs, err := s.Quizzes.IDsInFolders(ctx, folderIDs)
-	if err != nil {
-		return err
-	}
-	if err := s.Quizzes.Delete(ctx, quizIDs); err != nil {
-		return err
-	}
-	attemptIDs, err := s.Attempts.IDsInFolders(ctx, folderIDs)
-	if err != nil {
-		return err
-	}
-	if err := s.Attempts.Delete(ctx, attemptIDs); err != nil {
-		return err
-	}
-	if err := s.Groups.DeleteInFolders(ctx, folderIDs); err != nil {
-		return err
-	}
-	return s.Folders.Delete(ctx, folderIDs)
+	return n.store.InTx(ctx, func(s *store.Store) error {
+		folderIDs, err := s.Folders.SubtreeIDs(ctx, id)
+		if err != nil {
+			return err
+		}
+		sourceIDs, err := s.Sources.IDsInFolders(ctx, folderIDs)
+		if err != nil {
+			return err
+		}
+		if err := s.Sources.DeleteWithQuestions(ctx, sourceIDs); err != nil {
+			return err
+		}
+		quizIDs, err := s.Quizzes.IDsInFolders(ctx, folderIDs)
+		if err != nil {
+			return err
+		}
+		if err := s.Quizzes.Delete(ctx, quizIDs); err != nil {
+			return err
+		}
+		attemptIDs, err := s.Attempts.IDsInFolders(ctx, folderIDs)
+		if err != nil {
+			return err
+		}
+		if err := s.Attempts.Delete(ctx, attemptIDs); err != nil {
+			return err
+		}
+		if err := s.Groups.DeleteInFolders(ctx, folderIDs); err != nil {
+			return err
+		}
+		return s.Folders.Delete(ctx, folderIDs)
+	})
 }

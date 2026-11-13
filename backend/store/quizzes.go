@@ -27,16 +27,17 @@ func (s *QuizStore) Get(ctx context.Context, id uint) (*models.Quiz, error) {
 
 // Create inserts quiz and links questionIDs to it in the given order.
 func (s *QuizStore) Create(ctx context.Context, quiz *models.Quiz, questionIDs []uint) error {
-	db := s.db.WithContext(ctx)
-	if err := db.Create(quiz).Error; err != nil {
-		return err
-	}
-	for i, qid := range questionIDs {
-		if err := db.Create(&models.QuizQuestion{QuizID: quiz.ID, QuestionID: qid, Position: i}).Error; err != nil {
+	return s.db.WithContext(ctx).Transaction(func(db *gorm.DB) error {
+		if err := db.Create(quiz).Error; err != nil {
 			return err
 		}
-	}
-	return nil
+		for i, qid := range questionIDs {
+			if err := db.Create(&models.QuizQuestion{QuizID: quiz.ID, QuestionID: qid, Position: i}).Error; err != nil {
+				return err
+			}
+		}
+		return nil
+	})
 }
 
 // QuestionIDs returns a quiz's question ids in quiz order.
@@ -64,9 +65,10 @@ func (s *QuizStore) Delete(ctx context.Context, ids []uint) error {
 	if len(ids) == 0 {
 		return nil
 	}
-	db := s.db.WithContext(ctx)
-	if err := db.Where("quiz_id IN ?", ids).Delete(&models.QuizQuestion{}).Error; err != nil {
-		return err
-	}
-	return db.Where("id IN ?", ids).Delete(&models.Quiz{}).Error
+	return s.db.WithContext(ctx).Transaction(func(db *gorm.DB) error {
+		if err := db.Where("quiz_id IN ?", ids).Delete(&models.QuizQuestion{}).Error; err != nil {
+			return err
+		}
+		return db.Where("id IN ?", ids).Delete(&models.Quiz{}).Error
+	})
 }

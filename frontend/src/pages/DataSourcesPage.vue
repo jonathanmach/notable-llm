@@ -136,8 +136,8 @@ const moveMut = useMutation({
   mutationFn: (): Promise<unknown> => {
     const p = panel.value
     const t = moveTarget.value
-    if (p?.kind === 'move-group') return api.updateDataSourceFolder(p.group.id, t == null ? { clear_parent: true } : { parent_id: t })
-    if (p?.kind === 'move-source') return api.updateDataSource(p.source.id, t == null ? { clear_folder: true } : { data_source_folder_id: t })
+    if (p?.kind === 'move-group') return api.updateDataSourceFolder(p.group.id, { parent_id: t ?? null })
+    if (p?.kind === 'move-source') return api.updateDataSource(p.source.id, { data_source_folder_id: t ?? null })
     return Promise.reject(new Error('Nothing to move'))
   },
   onSuccess: () => { invalidate(); close() },
