@@ -209,14 +209,15 @@ func TestFolders_UpdateErrors(t *testing.T) {
 	}
 }
 
-func TestFolders_CreateAcceptsClientID_QUIRK(t *testing.T) {
-	// QUIRK: the whole request body is decoded into the model, so a client can
-	// choose the primary key.
+func TestFolders_CreateIgnoresClientIDAndTime(t *testing.T) {
 	a := newAPI(t)
 	var f obj
-	a.json("POST", "/api/folders", obj{"id": 42, "name": "chosen id"}, 200, &f)
-	if num(f["id"]) != 42 {
-		t.Fatalf("id = %v", f["id"])
+	a.json("POST", "/api/folders", obj{"id": 42, "name": "chosen id", "created_at": "2001-01-01T00:00:00Z"}, 200, &f)
+	if num(f["id"]) == 42 {
+		t.Fatalf("client chose the id")
+	}
+	if f["created_at"] == "2001-01-01T00:00:00Z" {
+		t.Fatalf("client chose created_at")
 	}
 }
 

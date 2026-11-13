@@ -6,6 +6,7 @@ import (
 	"quiz-app/backend/db"
 	"quiz-app/backend/models"
 	"strconv"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 )
@@ -22,6 +23,9 @@ func CreateFolder(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "bad request", http.StatusBadRequest)
 		return
 	}
+	// The database assigns the id and creation time, never the client.
+	f.ID = 0
+	f.CreatedAt = time.Time{}
 	db.DB.Create(&f)
 	jsonOK(w, f)
 }
