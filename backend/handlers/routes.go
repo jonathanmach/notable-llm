@@ -12,10 +12,10 @@ func (a *API) Routes(r chi.Router) {
 	r.Get("/folders/{id}/analytics", GetFolderAnalytics)
 
 	// Sources (notebook-scoped)
-	r.Get("/folders/{fid}/datasources", ListDataSources)
-	r.Post("/folders/{fid}/datasources/import", ImportDataSource)
-	r.Patch("/datasources/{id}", UpdateDataSource)
-	r.Delete("/datasources/{id}", DeleteDataSource)
+	r.Get("/folders/{fid}/datasources", a.ListDataSources)
+	r.Post("/folders/{fid}/datasources/import", a.ImportDataSource)
+	r.Patch("/datasources/{id}", a.UpdateDataSource)
+	r.Delete("/datasources/{id}", a.DeleteDataSource)
 
 	// Groups (nested containers for sources within a notebook)
 	r.Get("/folders/{fid}/datasource-folders", a.ListDataSourceFolders)
@@ -24,8 +24,8 @@ func (a *API) Routes(r chi.Router) {
 	r.Delete("/datasource-folders/{id}", a.DeleteDataSourceFolder)
 
 	// Questions + topics (for quiz/attempt creation)
-	r.Get("/questions", ListQuestions)
-	r.Get("/topics", ListTopics)
+	r.Get("/questions", a.ListQuestions)
+	r.Get("/topics", a.ListTopics)
 
 	// Saved quizzes
 	r.Get("/folders/{fid}/quizzes", ListQuizzes)

@@ -50,3 +50,26 @@ func (s *SourceStore) IDsInGroups(ctx context.Context, groupIDs []uint) ([]uint,
 	err := s.db.WithContext(ctx).Model(&models.DataSource{}).Where("data_source_folder_id IN ?", groupIDs).Pluck("id", &ids).Error
 	return ids, err
 }
+
+// List returns a notebook's sources.
+func (s *SourceStore) List(ctx context.Context, folderID uint) ([]models.DataSource, error) {
+	var out []models.DataSource
+	err := s.db.WithContext(ctx).Where("folder_id = ?", folderID).Find(&out).Error
+	return out, err
+}
+
+func (s *SourceStore) Get(ctx context.Context, id uint) (*models.DataSource, error) {
+	var ds models.DataSource
+	if err := first(ctx, s.db, &ds, id); err != nil {
+		return nil, err
+	}
+	return &ds, nil
+}
+
+func (s *SourceStore) Create(ctx context.Context, ds *models.DataSource) error {
+	return s.db.WithContext(ctx).Create(ds).Error
+}
+
+func (s *SourceStore) Save(ctx context.Context, ds *models.DataSource) error {
+	return s.db.WithContext(ctx).Save(ds).Error
+}

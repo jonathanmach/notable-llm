@@ -19,22 +19,24 @@ var ErrNotFound = errors.New("not found")
 type Store struct {
 	db *gorm.DB
 
-	Folders  *FolderStore
-	Groups   *GroupStore
-	Sources  *SourceStore
-	Quizzes  *QuizStore
-	Attempts *AttemptStore
+	Folders   *FolderStore
+	Groups    *GroupStore
+	Sources   *SourceStore
+	Questions *QuestionStore
+	Quizzes   *QuizStore
+	Attempts  *AttemptStore
 }
 
 // New returns a Store that runs queries on db.
 func New(db *gorm.DB) *Store {
 	return &Store{
-		db:       db,
-		Folders:  &FolderStore{db: db},
-		Groups:   &GroupStore{db: db},
-		Sources:  &SourceStore{db: db},
-		Quizzes:  &QuizStore{db: db},
-		Attempts: &AttemptStore{db: db},
+		db:        db,
+		Folders:   &FolderStore{db: db},
+		Groups:    &GroupStore{db: db},
+		Sources:   &SourceStore{db: db},
+		Questions: &QuestionStore{db: db},
+		Quizzes:   &QuizStore{db: db},
+		Attempts:  &AttemptStore{db: db},
 	}
 }
 

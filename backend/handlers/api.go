@@ -18,16 +18,20 @@ import (
 type Services struct {
 	Notebooks *services.Notebooks
 	Groups    *services.Groups
+	Sources   *services.Sources
+	Questions *services.Questions
 }
 
 // API holds the services that the HTTP handlers call.
 type API struct {
 	notebooks *services.Notebooks
 	groups    *services.Groups
+	sources   *services.Sources
+	questions *services.Questions
 }
 
 func New(s Services) *API {
-	return &API{notebooks: s.Notebooks, groups: s.Groups}
+	return &API{notebooks: s.Notebooks, groups: s.Groups, sources: s.Sources, questions: s.Questions}
 }
 
 func jsonOK(w http.ResponseWriter, v any) {

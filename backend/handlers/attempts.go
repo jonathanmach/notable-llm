@@ -1,16 +1,31 @@
 package handlers
 
 import (
+	"context"
 	"encoding/json"
 	"math/rand"
 	"net/http"
 	"quiz-app/backend/db"
 	"quiz-app/backend/models"
+	"quiz-app/backend/store"
 	"strconv"
 	"time"
 
 	"github.com/go-chi/chi/v5"
 )
+
+// expandDataSourceFolders returns the ids of every source inside the given
+// groups. Temporary: used until attempts move to the service layer.
+func expandDataSourceFolders(ids []int) []uint {
+	var groupIDs []uint
+	for _, v := range ids {
+		if v > 0 {
+			groupIDs = append(groupIDs, uint(v))
+		}
+	}
+	out, _ := store.New(db.DB).Groups.SourceIDsUnder(context.Background(), groupIDs)
+	return out
+}
 
 // AttemptDetail is the full payload returned when loading an attempt.
 type AttemptDetail struct {
