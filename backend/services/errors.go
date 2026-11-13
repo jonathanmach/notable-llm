@@ -3,6 +3,7 @@ package services
 import (
 	"fmt"
 	"quiz-app/backend/store"
+	"strings"
 )
 
 // Domain errors. Services return these (possibly wrapped with fmt.Errorf and
@@ -16,9 +17,44 @@ import (
 var ErrNotFound = store.ErrNotFound
 
 // ValidationError means the input breaks a rule. Message is safe to show to
-// the user.
+// the user. When the input is a list (e.g. questions to import), Problems
+// names each bad item so it can be fixed and sent again.
 type ValidationError struct {
-	Message string
+	Message  string
+	Problems []Problem
+}
+
+// Problem is one rule broken by one item of a list input.
+type Problem struct {
+	Index   int    `json:"index"`        // 0-based position in the list
+	ID      string `json:"id,omitempty"` // the item's own id, if it has one
+	Field   string `json:"field"`
+	Message string `json:"message"`
+}
+
+func (p Problem) String() string {
+	s := fmt.Sprintf("question %d", p.Index+1)
+	if p.ID != "" {
+		s += fmt.Sprintf(" (id %q)", p.ID)
+	}
+	return fmt.Sprintf("%s, %s: %s", s, p.Field, p.Message)
+}
+
+// invalidItems builds a ValidationError whose message lists every problem,
+// one per line.
+func invalidItems(problems []Problem) error {
+	lines := make([]string, len(problems))
+	for i, p := range problems {
+		lines[i] = p.String()
+	}
+	noun := "problems"
+	if len(problems) == 1 {
+		noun = "problem"
+	}
+	return &ValidationError{
+		Message:  fmt.Sprintf("%d %s, nothing was saved:\n%s", len(problems), noun, strings.Join(lines, "\n")),
+		Problems: problems,
+	}
 }
 
 func (e *ValidationError) Error() string { return e.Message }

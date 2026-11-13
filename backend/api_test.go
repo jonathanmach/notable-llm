@@ -96,7 +96,7 @@ func num(v any) int { return int(v.(float64)) }
 func (a *api) writeBank(name string, n int, topics ...string) string {
 	a.t.Helper()
 	if len(topics) == 0 {
-		topics = []string{""}
+		topics = []string{"General"}
 	}
 	qs := make([]obj, n)
 	for i := range qs {
@@ -422,6 +422,31 @@ func TestSources_ImportErrors(t *testing.T) {
 	a.json("POST", fmt.Sprintf("/api/folders/%d/datasource-folders", other), obj{"name": "G"}, 200, &g)
 	if code, _ := a.do("POST", fmt.Sprintf("/api/folders/%d/datasources/import", fid), obj{"name": "x", "file_path": a.writeBank("b", 1), "parent_id": g["id"]}); code != 400 {
 		t.Errorf("foreign group: %d, want 400", code)
+	}
+}
+
+func TestSources_ImportRejectsBadQuestions(t *testing.T) {
+	a := newAPI(t)
+	fid := a.folder("nb")
+	qs := []obj{
+		{"id": "ok", "question": "Fine?", "options": []string{"a", "b"}, "correct": 0, "explanation": "e", "topic": "t"},
+		{"id": "bad", "question": "Broken?", "options": []string{"a", "b"}, "correct": 2, "explanation": "e", "topic": ""},
+	}
+	b, _ := json.Marshal(qs)
+	path := filepath.Join(a.dir, "mixed.json")
+	os.WriteFile(path, b, 0o644)
+
+	code, body := a.do("POST", fmt.Sprintf("/api/folders/%d/datasources/import", fid), obj{"name": "mixed", "file_path": path})
+	if code != 400 {
+		t.Fatalf("status %d, want 400; body %s", code, body)
+	}
+	for _, want := range []string{"2 problems, nothing was saved", `question 2 (id "bad"), topic: is empty`, `question 2 (id "bad"), correct: is 2`} {
+		if !strings.Contains(string(body), want) {
+			t.Errorf("body %q lacks %q", body, want)
+		}
+	}
+	if n := len(a.questions("")); n != 0 {
+		t.Errorf("%d questions stored, want none", n)
 	}
 }
 

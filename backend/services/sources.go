@@ -71,6 +71,9 @@ func (s *Sources) ImportFile(ctx context.Context, notebookID uint, in ImportSour
 	if err := json.NewDecoder(f).Decode(&items); err != nil {
 		return nil, invalid("invalid JSON: %v", err)
 	}
+	if problems := ValidateQuestions(items); len(problems) > 0 {
+		return nil, invalidItems(problems)
+	}
 
 	ds := &models.DataSource{
 		FolderID:           notebookID,

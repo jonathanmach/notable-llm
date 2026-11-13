@@ -155,8 +155,11 @@ DELETE /api/attempts/{aid}/flagged-questions/{qid}
 ```
 
 - `correct` is 0-indexed into `options`
-- `options` can have 2–6 entries; labels A/B/C/D/E/F are assigned automatically
-- `topic` is used for filtering and the weak-topics analytic; leave empty string if none
+- `options` can have 2–6 entries, none empty and no two the same (ignoring case and spacing); labels A–F are assigned automatically
+- `question`, `explanation` and `topic` are required (not empty); `topic` drives filtering and the weak-topics analytic
+- `id` is optional but must be unique within the file
+- Limits: question 2,000 characters, explanation 8,000, option 1,000, topic 100, id 200; at most 500 questions per import
+- Every question is checked before anything is saved (`services.ValidateQuestions`). If any breaks a rule, nothing is imported and the 400 response lists each problem as `question N (id "…"), field: reason`
 - JSON files live in `data/` and the path passed to the API must be an absolute or server-relative path accessible to the backend process
 
 ## Analytics (folder-level)
