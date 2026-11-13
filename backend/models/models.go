@@ -33,14 +33,17 @@ type DataSourceFolder struct {
 }
 
 type Question struct {
-	ID           uint     `gorm:"primaryKey" json:"id"`
-	DataSourceID uint     `json:"data_source_id"`
-	Content      string   `json:"content"`
-	Explanation  string   `json:"explanation"`
-	Topic        string   `json:"topic"`
-	Type         string   `json:"type"`
-	Flagged      bool     `json:"flagged"`
-	Choices      []Choice `gorm:"foreignKey:QuestionID" json:"choices,omitempty"`
+	ID           uint `gorm:"primaryKey" json:"id"`
+	DataSourceID uint `gorm:"uniqueIndex:idx_questions_source_external,priority:1" json:"data_source_id"`
+	// ExternalID is the id the question was imported with, unique within its
+	// source. Nil when it was imported without one (or before ids were kept).
+	ExternalID  *string  `gorm:"uniqueIndex:idx_questions_source_external,priority:2" json:"external_id"`
+	Content     string   `json:"content"`
+	Explanation string   `json:"explanation"`
+	Topic       string   `json:"topic"`
+	Type        string   `json:"type"`
+	Flagged     bool     `json:"flagged"`
+	Choices     []Choice `gorm:"foreignKey:QuestionID" json:"choices,omitempty"`
 }
 
 type Choice struct {

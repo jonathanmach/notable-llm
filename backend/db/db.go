@@ -9,6 +9,7 @@ package db
 
 import (
 	"context"
+	"database/sql"
 	"embed"
 	"fmt"
 	"io/fs"
@@ -39,6 +40,18 @@ func Open(dsn string) (*gorm.DB, error) {
 	sqlDB.Exec("PRAGMA journal_mode=WAL;")
 	sqlDB.Exec("PRAGMA foreign_keys=ON;")
 
+	provider, err := newProvider(sqlDB)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := provider.Up(context.Background()); err != nil {
+		return nil, fmt.Errorf("migrate: %w", err)
+	}
+	return gdb, nil
+}
+
+// newProvider returns a goose provider for the embedded migrations.
+func newProvider(sqlDB *sql.DB) (*goose.Provider, error) {
 	migrations, err := fs.Sub(migrationFiles, "migrations")
 	if err != nil {
 		return nil, err
@@ -47,8 +60,5 @@ func Open(dsn string) (*gorm.DB, error) {
 	if err != nil {
 		return nil, fmt.Errorf("load migrations: %w", err)
 	}
-	if _, err := provider.Up(context.Background()); err != nil {
-		return nil, fmt.Errorf("migrate: %w", err)
-	}
-	return gdb, nil
+	return provider, nil
 }

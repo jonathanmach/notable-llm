@@ -44,7 +44,12 @@ func tables(t *testing.T, gdb *gorm.DB) []string {
 // describe. If you change a model, add a migration; if you add a migration,
 // update the model. This test fails until both agree.
 func TestSchemaMatchesModels(t *testing.T) {
-	gdb := openTemp(t)
+	checkSchema(t, openTemp(t))
+}
+
+// checkSchema reports every difference between gdb's schema and the models.
+func checkSchema(t *testing.T, gdb *gorm.DB) {
+	t.Helper()
 	m := gdb.Migrator()
 
 	var want []string
@@ -136,10 +141,14 @@ func TestOpenAdoptsPreGooseDatabase(t *testing.T) {
 	}
 	defer closeDB(gdb)
 
+	files, err := migrationFiles.ReadDir("migrations")
+	if err != nil {
+		t.Fatal(err)
+	}
 	var version int64
 	gdb.Raw("SELECT MAX(version_id) FROM goose_db_version").Scan(&version)
-	if version != 2 {
-		t.Errorf("goose version = %d, want 2", version)
+	if want := int64(len(files)); version != want {
+		t.Errorf("goose version = %d, want %d (every migration applied)", version, want)
 	}
 	if got := tables(t, gdb); slices.Contains(got, "quizzes") || slices.Contains(got, "quiz_questions") {
 		t.Errorf("saved-quiz tables still there: %v", got)
@@ -151,4 +160,26 @@ func TestOpenAdoptsPreGooseDatabase(t *testing.T) {
 	if err := gdb.First(&a, 1).Error; err != nil || a.Score != 3 || a.Total != 5 || a.Mode != "exam" {
 		t.Errorf("attempt not kept: %+v, %v", a, err)
 	}
+}
+
+// TestLatestMigrationReverses runs the newest migration's Down and then Up
+// again, so a broken Down is found now rather than during a rollback.
+func TestLatestMigrationReverses(t *testing.T) {
+	gdb := openTemp(t)
+	sqlDB, err := gdb.DB()
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := newProvider(sqlDB)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := t.Context()
+	if _, err := p.Down(ctx); err != nil {
+		t.Fatalf("down: %v", err)
+	}
+	if _, err := p.Up(ctx); err != nil {
+		t.Fatalf("up again: %v", err)
+	}
+	checkSchema(t, gdb) // back to exactly what the models expect
 }
