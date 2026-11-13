@@ -165,6 +165,33 @@ func TestFolders_CreateListUpdate(t *testing.T) {
 	}
 }
 
+func TestFolders_UpdateIsPartial(t *testing.T) {
+	// The UI renames with {name} only and moves to the top level with
+	// {"parent_id": null}. A missing field must keep its value; an explicit
+	// null must clear it.
+	a := newAPI(t)
+	parent := a.folder("parent")
+	var f obj
+	a.json("POST", "/api/folders", obj{"name": "child", "description": "keep me", "color": "#abc", "parent_id": parent}, 200, &f)
+	p := fmt.Sprintf("/api/folders/%d", num(f["id"]))
+
+	a.json("PUT", p, obj{"name": "renamed"}, 200, &f)
+	if f["name"] != "renamed" || num(f["parent_id"]) != parent || f["description"] != "keep me" || f["color"] != "#abc" {
+		t.Fatalf("rename changed other fields: %v", f)
+	}
+	a.json("PUT", p, obj{"parent_id": nil}, 200, &f)
+	if f["parent_id"] != nil || f["name"] != "renamed" {
+		t.Fatalf("move to top level: %v", f)
+	}
+	var list []obj
+	a.json("GET", "/api/folders", nil, 200, &list)
+	for _, it := range list {
+		if num(it["id"]) == num(f["id"]) && it["parent_id"] != nil {
+			t.Fatalf("parent_id not cleared in DB: %v", it)
+		}
+	}
+}
+
 func TestFolders_UpdateErrors(t *testing.T) {
 	a := newAPI(t)
 	parent := a.folder("parent")
