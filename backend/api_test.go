@@ -15,6 +15,7 @@ import (
 	"os"
 	"path/filepath"
 	"quiz-app/backend/db"
+	"strings"
 	"testing"
 
 	"gorm.io/gorm"
@@ -373,8 +374,19 @@ func TestSources_ImportAndList(t *testing.T) {
 func TestSources_ImportErrors(t *testing.T) {
 	a := newAPI(t)
 	fid := a.folder("nb")
-	if code, _ := a.do("POST", fmt.Sprintf("/api/folders/%d/datasources/import", fid), obj{"name": "x", "file_path": "/nope.json"}); code != 500 {
-		t.Errorf("missing file: %d, want 500", code)
+	imp := fmt.Sprintf("/api/folders/%d/datasources/import", fid)
+	if code, body := a.do("POST", imp, obj{"name": "x", "file_path": "/nope.json"}); code != 400 || !strings.Contains(string(body), "cannot open file") {
+		t.Errorf("missing file: %d %q, want 400 'cannot open file'", code, body)
+	}
+	bad := filepath.Join(a.dir, "bad.json")
+	os.WriteFile(bad, []byte(`[{"question": "unterminated`), 0o644)
+	if code, body := a.do("POST", imp, obj{"name": "x", "file_path": bad}); code != 400 || !strings.Contains(string(body), "invalid JSON") {
+		t.Errorf("invalid JSON: %d %q, want 400 'invalid JSON'", code, body)
+	}
+	var sources []obj
+	a.json("GET", fmt.Sprintf("/api/folders/%d/datasources", fid), nil, 200, &sources)
+	if len(sources) != 0 {
+		t.Errorf("failed imports left sources behind: %v", sources)
 	}
 	other := a.folder("other")
 	var g obj

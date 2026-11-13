@@ -1,7 +1,6 @@
 package handlers
 
 import (
-	"errors"
 	"net/http"
 	"quiz-app/backend/services"
 	"strconv"
@@ -37,17 +36,11 @@ func (a *API) ImportDataSource(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ds, err := a.sources.ImportFile(r.Context(), idParam(r, "fid"), in)
-	var invalid *services.ValidationError
-	switch {
-	case errors.As(err, &invalid):
+	if err != nil {
 		writeError(w, err)
-	case err != nil:
-		// File and JSON problems are reported as 500 with the reason, as
-		// before. (They are really bad input; Phase 1 step 5 revisits this.)
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-	default:
-		jsonOK(w, ds)
+		return
 	}
+	jsonOK(w, ds)
 }
 
 func (a *API) UpdateDataSource(w http.ResponseWriter, r *http.Request) {

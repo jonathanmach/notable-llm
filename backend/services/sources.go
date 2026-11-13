@@ -64,12 +64,12 @@ func (s *Sources) ImportFile(ctx context.Context, notebookID uint, in ImportSour
 
 	f, err := os.Open(in.FilePath)
 	if err != nil {
-		return nil, fmt.Errorf("cannot open file: %w", err)
+		return nil, invalid("cannot open file: %v", err)
 	}
 	defer f.Close()
 	var items []QuestionInput
 	if err := json.NewDecoder(f).Decode(&items); err != nil {
-		return nil, fmt.Errorf("invalid JSON: %w", err)
+		return nil, invalid("invalid JSON: %v", err)
 	}
 
 	ds := &models.DataSource{
