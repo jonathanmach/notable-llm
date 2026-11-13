@@ -30,6 +30,7 @@ func ValidateQuestions(items []QuestionInput) []Problem {
 			Message: fmt.Sprintf("at most %d questions per call, got %d", MaxQuestionsPerCall, len(items))}}
 	}
 	seenIDs := map[string]int{}
+	seenTexts := map[string]int{}
 	for i, q := range items {
 		add := func(field, format string, args ...any) {
 			out = append(out, Problem{Index: i, ID: q.ID, Field: field, Message: fmt.Sprintf(format, args...)})
@@ -44,6 +45,13 @@ func ValidateQuestions(items []QuestionInput) []Problem {
 			tooLong(add, "id", q.ID, maxIDLen)
 		}
 		required(add, "question", q.Question, maxQuestionLen)
+		if key := normalise(q.Question); key != "" {
+			if first, dup := seenTexts[key]; dup {
+				add("question", "same text as question %d", first+1)
+			} else {
+				seenTexts[key] = i
+			}
+		}
 		required(add, "explanation", q.Explanation, maxExplanationLen)
 		required(add, "topic", q.Topic, maxTopicLen)
 

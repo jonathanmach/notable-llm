@@ -58,8 +58,8 @@ func TestValidateQuestions(t *testing.T) {
 
 func TestValidateQuestions_List(t *testing.T) {
 	a, b, c := good(), good(), good()
-	b.ID = "q2"
-	c.ID = "q1" // repeats a's id
+	b.ID, b.Question = "q2", "Second question?"
+	c.ID, c.Question = "q1", "Third question?" // repeats a's id
 	problems := ValidateQuestions([]QuestionInput{a, b, c})
 	if len(problems) != 1 || problems[0].Index != 2 || problems[0].Field != "id" {
 		t.Fatalf("duplicate id: %+v", problems)
@@ -71,5 +71,14 @@ func TestValidateQuestions_List(t *testing.T) {
 	tooMany := make([]QuestionInput, MaxQuestionsPerCall+1)
 	if p := ValidateQuestions(tooMany); len(p) != 1 || p[0].Field != "questions" {
 		t.Errorf("too many: %+v", p)
+	}
+}
+
+func TestValidateQuestions_RepeatedText(t *testing.T) {
+	a, b := good(), good()
+	b.ID, b.Question = "q2", "  which SERVICE runs containers without managing servers? "
+	problems := ValidateQuestions([]QuestionInput{a, b})
+	if len(problems) != 1 || problems[0].Index != 1 || problems[0].Message != "same text as question 1" {
+		t.Fatalf("problems: %v", problems)
 	}
 }

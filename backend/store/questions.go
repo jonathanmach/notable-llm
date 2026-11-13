@@ -167,3 +167,25 @@ func (s *QuestionStore) Pick(ctx context.Context, f PickFilter) ([]uint, error) 
 	err := q.Pluck("questions.id", &ids).Error
 	return ids, err
 }
+
+// QuestionKey identifies an existing question for duplicate checks.
+type QuestionKey struct {
+	ID         uint
+	ExternalID *string
+	Content    string
+}
+
+// Keys returns the id, external id and text of every question in a source.
+func (s *QuestionStore) Keys(ctx context.Context, sourceID uint) ([]QuestionKey, error) {
+	var out []QuestionKey
+	err := s.db.WithContext(ctx).Model(&models.Question{}).Select("id", "external_id", "content").
+		Where("data_source_id = ?", sourceID).Scan(&out).Error
+	return out, err
+}
+
+// Count returns how many questions a source has.
+func (s *QuestionStore) Count(ctx context.Context, sourceID uint) (int, error) {
+	var n int64
+	err := s.db.WithContext(ctx).Model(&models.Question{}).Where("data_source_id = ?", sourceID).Count(&n).Error
+	return int(n), err
+}

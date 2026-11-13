@@ -56,7 +56,8 @@ Folder            id, parent_id(nullable), name, description, color, created_at 
 DataSourceFolder  id, folder_id, parent_id(nullable), name, description, created_at ← group of sources; nests
 DataSource        id, folder_id, data_source_folder_id(nullable), name, description,
                   file_path, format, imported_at, question_count                  ← source (question bank)
-Question          id, data_source_id, content, explanation, topic, type("mcq"), flagged
+Question          id, data_source_id, external_id(nullable; unique per source), content,
+                  explanation, topic, type("mcq"), flagged
 Choice            id, question_id, label(A–F), content, is_correct
 Attempt           id, folder_id, mode, started_at, completed_at, score, total     ← one quick quiz
 AttemptQ          id, attempt_id, question_id, position                          ← question order in an attempt
@@ -159,6 +160,7 @@ DELETE /api/attempts/{aid}/flagged-questions/{qid}
 - `question`, `explanation` and `topic` are required (not empty); `topic` drives filtering and the weak-topics analytic
 - `id` is optional but must be unique within the file
 - Limits: question 2,000 characters, explanation 8,000, option 1,000, topic 100, id 200; at most 500 questions per import
+- `id` is stored as `questions.external_id`. `services.Sources.AddQuestions` adds to an existing source and skips questions already in it (same `id`, or same text ignoring case and spacing), reporting each skip; `dry_run` reports without saving. Import always creates a new source and uses the same code.
 - Every question is checked before anything is saved (`services.ValidateQuestions`). If any breaks a rule, nothing is imported and the 400 response lists each problem as `question N (id "…"), field: reason`
 - JSON files live in `data/` and the path passed to the API must be an absolute or server-relative path accessible to the backend process
 

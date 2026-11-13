@@ -383,7 +383,7 @@ func TestSources_ImportAndList(t *testing.T) {
 		t.Fatalf("questions: %d", len(qs))
 	}
 	q := qs[0]
-	if q["type"] != "mcq" || q["explanation"] != "because B" {
+	if q["type"] != "mcq" || q["explanation"] != "because B" || q["external_id"] != "bank-0" {
 		t.Fatalf("question: %v", q)
 	}
 	choices := q["choices"].([]any)
@@ -450,9 +450,9 @@ func TestSources_ImportRejectsBadQuestions(t *testing.T) {
 	}
 }
 
-func TestSources_ImportTwiceDuplicates_QUIRK(t *testing.T) {
-	// QUIRK: importing the same file twice creates two sources with the same
-	// questions. The new write path adds duplicate detection.
+func TestSources_ImportTwiceMakesTwoSources(t *testing.T) {
+	// Each import creates a new source; duplicates are only detected within
+	// a source. To add to an existing source, use AddQuestions.
 	a := newAPI(t)
 	fid := a.folder("nb")
 	a.importBank(fid, "bank", 2)

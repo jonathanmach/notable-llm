@@ -200,7 +200,7 @@ Steps, in order:
 3. **Refactor, one domain per commit**, into `handlers/` → `services/` → `store/` with explicit wiring from `main.go`. No behaviour changes; the step 2 tests must pass unchanged after every commit.
 4. **Fix known bugs, one commit each, each with a test:** missing transactions on multi-step writes and deletes (done, with rollback tests), ignored DB errors (done during the refactor), `CreateFolder` letting the client set the ID (done), a missing or invalid import file returning 500 instead of 400, a malformed notebook update being silently ignored. `CreateQuiz` not checking question ownership became moot: saved quizzes were removed (frontend, backend, then the tables).
 4b. **Schema migrations with goose.** goose replaces `AutoMigrate`: a baseline migration of the live schema, then one migration per change (the first drops the saved-quiz tables). A test fails if the migrations and the models drift apart.
-5. **New write path:** `Validate` (§3.2.1), an `external_id` column, duplicate detection, and `AddQuestions` in one transaction. `ImportJSON` becomes a thin wrapper.
+5. **New write path (done):** `Validate` (§3.2.1), an `external_id` column, duplicate detection, and `AddQuestions` in one transaction. `ImportJSON` becomes a thin wrapper.
 
 **Check:** the app works as before; `go test ./...` passes; importing the same file twice adds 0 questions; a file with one bad question stores nothing and shows the error.
 
@@ -219,6 +219,9 @@ Steps, in order:
 | Saved quizzes | Removed (UI, API, tables) | Quizzes are always built on the fly; the assistant's job is writing questions, not assembling quizzes. One saved quiz existed and had never been played | Keeping them; validating their question lists |
 | MCP "generate quizzes" | Generate questions only | Follows from removing saved quizzes; you build quick quizzes in the app | A tool that starts a ready-to-play attempt |
 | Schema migrations | goose, as the only way: embedded SQL migrations run at startup; `AutoMigrate` removed | Shrinking the schema needs explicit migrations; goose embeds in the single binary and allows Go migrations later. A test catches model/migration drift | golang-migrate (most widely used, SQL only); Atlas (generates migrations from GORM models, more tooling); `AutoMigrate` plus ad-hoc SQL (two mechanisms) |
+| Topic | Required on every question | Topics drive filtering and the weak-topic stats; every existing question has one | Optional, as the old format allowed |
+| `external_id` | Nullable `*string`, unique per source (`data_source_id`, `external_id`) | The 500 old questions have no id; NULLs don't collide in a unique index, `''` would (checked on the live data) | `NOT NULL DEFAULT ''`; a global unique index |
+| Duplicates (refined) | Skip a question if the source has the same id **or** the same normalised text; report each skip, don't fail | Text matching also catches old id-less questions re-sent with an id; skipping makes retries safe | Id-only match when an id is given; failing the whole call on a duplicate |
 | Go version | 1.27.4 | Newest supported release; the SDK needs at least 1.25, and 1.25 is no longer supported | 1.25 (unsupported) |
 
 All 9 JSON files in `data/` and all 500 questions in the database already pass the planned validation rules, so strict validation won't reject existing content.

@@ -90,36 +90,131 @@ func (s *Sources) ImportFile(ctx context.Context, notebookID uint, in ImportSour
 		if err := tx.Sources.Create(ctx, ds); err != nil {
 			return fmt.Errorf("create datasource: %w", err)
 		}
-		for _, it := range items {
-			q := &models.Question{
-				DataSourceID: ds.ID,
-				Content:      it.Question,
-				Explanation:  it.Explanation,
-				Topic:        it.Topic,
-				Type:         "mcq",
-				Flagged:      it.Flagged,
-			}
-			for i, opt := range it.Options {
-				label := "?"
-				if i < len(choiceLabels) {
-					label = choiceLabels[i]
-				}
-				q.Choices = append(q.Choices, models.Choice{Label: label, Content: opt, IsCorrect: i == it.Correct})
-			}
-			if err := tx.Questions.Create(ctx, q); err != nil {
-				return fmt.Errorf("create question: %w", err)
-			}
-		}
-		ds.QuestionCount = len(items)
-		if err := tx.Sources.Save(ctx, ds); err != nil {
-			return fmt.Errorf("save datasource: %w", err)
-		}
-		return nil
+		_, err := addQuestions(ctx, tx, ds, items, false)
+		return err
 	})
 	if err != nil {
 		return nil, err
 	}
 	return ds, nil
+}
+
+// AddQuestionsResult reports what AddQuestions did, or would do for a dry run.
+type AddQuestionsResult struct {
+	DryRun        bool              `json:"dry_run"`
+	Added         int               `json:"added"`
+	AddedIDs      []uint            `json:"added_ids,omitempty"` // empty for a dry run
+	Skipped       []SkippedQuestion `json:"skipped"`
+	QuestionCount int               `json:"question_count"` // in the source afterwards
+}
+
+// SkippedQuestion is an input question that was already in the source.
+type SkippedQuestion struct {
+	Index      int    `json:"index"` // 0-based position in the input
+	ID         string `json:"id,omitempty"`
+	Reason     string `json:"reason"`
+	ExistingID uint   `json:"existing_question_id"`
+}
+
+// AddQuestions adds questions to an existing source. Every question is
+// validated first; if any breaks a rule nothing is saved. Questions already
+// in the source (same id, or same text ignoring case and spacing) are skipped
+// and reported, so sending the same batch twice adds nothing the second time.
+// The rest are saved together in one transaction. With dryRun, nothing is
+// saved and the result says what would happen.
+func (s *Sources) AddQuestions(ctx context.Context, sourceID uint, items []QuestionInput, dryRun bool) (*AddQuestionsResult, error) {
+	var res *AddQuestionsResult
+	err := s.store.InTx(ctx, func(tx *store.Store) error {
+		ds, err := tx.Sources.Get(ctx, sourceID)
+		if errors.Is(err, ErrNotFound) {
+			return fmt.Errorf("source %w", ErrNotFound)
+		}
+		if err != nil {
+			return err
+		}
+		if problems := ValidateQuestions(items); len(problems) > 0 {
+			return invalidItems(problems)
+		}
+		res, err = addQuestions(ctx, tx, ds, items, dryRun)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return res, nil
+}
+
+// addQuestions stores the items in ds that aren't already there, inside the
+// caller's transaction, and updates the source's question count. The items
+// must already be valid.
+func addQuestions(ctx context.Context, tx *store.Store, ds *models.DataSource, items []QuestionInput, dryRun bool) (*AddQuestionsResult, error) {
+	existing, err := tx.Questions.Keys(ctx, ds.ID)
+	if err != nil {
+		return nil, err
+	}
+	byID := map[string]uint{}
+	byText := map[string]uint{}
+	for _, k := range existing {
+		if k.ExternalID != nil {
+			byID[*k.ExternalID] = k.ID
+		}
+		byText[normalise(k.Content)] = k.ID
+	}
+
+	res := &AddQuestionsResult{DryRun: dryRun, Skipped: []SkippedQuestion{}}
+	var toAdd []QuestionInput
+	for i, it := range items {
+		if id, ok := byID[it.ID]; ok && it.ID != "" {
+			res.Skipped = append(res.Skipped, SkippedQuestion{Index: i, ID: it.ID, Reason: "a question with this id is already in the source", ExistingID: id})
+			continue
+		}
+		if id, ok := byText[normalise(it.Question)]; ok {
+			res.Skipped = append(res.Skipped, SkippedQuestion{Index: i, ID: it.ID, Reason: "a question with the same text is already in the source", ExistingID: id})
+			continue
+		}
+		toAdd = append(toAdd, it)
+	}
+	res.Added = len(toAdd)
+	res.QuestionCount = len(existing) + len(toAdd)
+	if dryRun {
+		return res, nil
+	}
+
+	for _, it := range toAdd {
+		q := newQuestion(ds.ID, it)
+		if err := tx.Questions.Create(ctx, q); err != nil {
+			return nil, fmt.Errorf("create question: %w", err)
+		}
+		res.AddedIDs = append(res.AddedIDs, q.ID)
+	}
+	if res.QuestionCount, err = tx.Questions.Count(ctx, ds.ID); err != nil {
+		return nil, err
+	}
+	ds.QuestionCount = res.QuestionCount
+	if err := tx.Sources.Save(ctx, ds); err != nil {
+		return nil, fmt.Errorf("save datasource: %w", err)
+	}
+	return res, nil
+}
+
+// newQuestion turns a validated input into a question with labelled choices.
+func newQuestion(sourceID uint, it QuestionInput) *models.Question {
+	q := &models.Question{
+		DataSourceID: sourceID,
+		Content:      it.Question,
+		Explanation:  it.Explanation,
+		Topic:        it.Topic,
+		Type:         "mcq",
+		Flagged:      it.Flagged,
+	}
+	if it.ID != "" {
+		id := it.ID
+		q.ExternalID = &id
+	}
+	for i, opt := range it.Options {
+		q.Choices = append(q.Choices, models.Choice{Label: choiceLabels[i], Content: opt, IsCorrect: i == it.Correct})
+	}
+	return q
 }
 
 // UpdateSourceInput changes only the fields that are Set. GroupID set to nil
