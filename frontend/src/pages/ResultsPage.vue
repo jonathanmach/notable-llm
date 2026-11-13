@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useQuery, useMutation } from '@tanstack/vue-query'
-import { RotateCcw, ChevronDown } from 'lucide-vue-next'
+import { ChevronDown } from 'lucide-vue-next'
 import { api } from '../api/client'
 import BackButton from '../components/BackButton.vue'
 import ReportSections from '../components/ReportSections.vue'
@@ -28,9 +28,7 @@ const { data: analytics } = useQuery({
   enabled: computed(() => fid.value > 0),
 })
 
-const title = computed(() =>
-  analytics.value?.history.find(h => h.attempt_id === attemptId.value)?.quiz_name || 'Quick quiz',
-)
+const title = 'Quick quiz'
 const score = computed(() => attempt.value?.score ?? 0)
 const total = computed(() => attempt.value?.total ?? 0)
 const percent = computed(() => pct(score.value, total.value))
@@ -53,10 +51,6 @@ const comment = computed(() => {
 
 const redoMut = useMutation({
   mutationFn: () => api.startEphemeral(fid.value, { mode: 'review', question_ids: missed.value.map(q => q.id) }),
-  onSuccess: a => router.push(`/attempts/${a.id}`),
-})
-const retakeMut = useMutation({
-  mutationFn: (quizId: number) => api.retakeQuiz(quizId),
   onSuccess: a => router.push(`/attempts/${a.id}`),
 })
 
@@ -106,12 +100,6 @@ const correctChoice = (qid: number) => data.value?.questions.find(q => q.id === 
           <RouterLink v-else :to="`/folders/${fid}`" class="btn btn-outline min-h-[50px] text-[15px]">Back to notebook</RouterLink>
           <RouterLink :to="`/folders/${fid}/quick-quiz`" class="btn btn-primary min-h-[50px] text-[15px]">New quiz</RouterLink>
         </div>
-        <button
-          v-if="attempt.quiz_id" type="button" class="btn-text self-center mt-2"
-          :disabled="retakeMut.isPending.value" @click="retakeMut.mutate(attempt.quiz_id!)"
-        >
-          <RotateCcw :size="16" /> Retake this quiz, shuffled
-        </button>
       </section>
 
       <section v-if="missed.length" class="flex flex-col gap-3">

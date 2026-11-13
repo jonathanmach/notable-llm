@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { useQuery, useMutation, useQueryClient } from '@tanstack/vue-query'
-import { Search, ChevronRight, Folder as FolderIcon, X, Shuffle } from 'lucide-vue-next'
+import { useQuery, useMutation } from '@tanstack/vue-query'
+import { Search, ChevronRight, Folder as FolderIcon, X } from 'lucide-vue-next'
 import { api, type EphemeralBody } from '../api/client'
 import BackButton from '../components/BackButton.vue'
 import CheckMark from '../components/CheckMark.vue'
@@ -13,11 +13,8 @@ import { plural } from '../lib/format'
 import { saveLastQuiz } from '../lib/lastQuiz'
 import { topicStats, isWeak } from '../lib/topics'
 
-const props = defineProps<{ saved: boolean }>()
-
 const route = useRoute()
 const router = useRouter()
-const qc = useQueryClient()
 const fid = computed(() => Number(route.params.id))
 
 const { data: foldersData } = useQuery({ queryKey: ['folders'], queryFn: api.getFolders })
@@ -35,7 +32,6 @@ const MODES = [
   { id: 'exam', name: 'Exam', desc: 'No feedback until the end, like the real thing' },
 ]
 const mode = ref('practice')
-const name = ref('')
 
 // ── Sources: everything is in until you take it out ─────────
 const off = ref(new Set<number>())
@@ -139,41 +135,6 @@ const flaggedOnly = ref(false)
 const combinator = ref<'and' | 'or'>('and')
 const combinatorForApi = computed(() => (wrongOnly.value && flaggedOnly.value ? combinator.value : undefined))
 
-// Saved quizzes: hand-pick from the matching questions.
-const { data: questionsData, isFetching } = useQuery({
-  queryKey: ['questions', fid, includedKey, pickedValid, wrongOnly, flaggedOnly, combinatorForApi],
-  queryFn: () => api.getQuestions({
-    folder: datasourcesForApi.value ? undefined : fid.value,
-    datasources: datasourcesForApi.value,
-    topics: pickedValid.value.length ? pickedValid.value : undefined,
-    wrongOnly: wrongOnly.value,
-    flaggedOnly: flaggedOnly.value,
-    filterCombinator: combinatorForApi.value,
-  }),
-  enabled: computed(() => props.saved && includedIds.value.length > 0),
-})
-const questionSearch = ref('')
-const selected = ref(new Set<number>())
-const filteredQuestions = computed(() => {
-  const needle = questionSearch.value.trim().toLowerCase()
-  return (questionsData.value ?? []).filter(q => !needle || q.content.toLowerCase().includes(needle))
-})
-watch([includedKey, pickedValid, wrongOnly, flaggedOnly, combinator], () => { selected.value = new Set() })
-function toggleQuestion(id: number) {
-  const next = new Set(selected.value)
-  if (next.has(id)) next.delete(id)
-  else next.add(id)
-  selected.value = next
-}
-function pickRandom(n: number) {
-  const pool = [...filteredQuestions.value]
-  for (let i = pool.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1))
-    ;[pool[i], pool[j]] = [pool[j], pool[i]]
-  }
-  selected.value = new Set(pool.slice(0, n).map(q => q.id))
-}
-
 // ── Summary & submit ───────────────────────────
 const sourceCount = computed(() => includedIds.value.length)
 const topicPart = computed(() =>
@@ -183,7 +144,6 @@ const topicPart = computed(() =>
 )
 const summary = computed(() => {
   const m = mode.value
-  if (props.saved) return `${plural(selected.value.size, 'hand-picked question')} in ${m} mode.`
   const parts = [count.value === -1 ? 'Every matching question' : `${count.value} questions`, `in ${m} mode`, topicPart.value]
   parts.push(off.value.size ? `from ${plural(sourceCount.value, 'source')}` : 'from every source')
   if (wrongOnly.value && flaggedOnly.value && combinator.value === 'or') parts.push('mistakes or flagged')
@@ -205,8 +165,6 @@ function m(s: string) { return s[0].toUpperCase() + s.slice(1) }
 const blocker = computed(() => {
   if (!sources.value.length) return 'This notebook has no sources yet. Import one first.'
   if (!includedIds.value.length) return 'Pick at least one source to start.'
-  if (props.saved && !name.value.trim()) return 'Give the quiz a name.'
-  if (props.saved && !selected.value.size) return 'Pick at least one question.'
   return ''
 })
 
@@ -221,24 +179,11 @@ const startMut = useMutation({
     submitError.value = /no questions/i.test(e.message) ? 'No questions match these settings. Loosen a filter and try again.' : e.message
   },
 })
-const saveMut = useMutation({
-  mutationFn: () => api.createQuiz(fid.value, {
-    name: name.value.trim(),
-    mode: mode.value,
-    question_ids: (questionsData.value ?? []).filter(q => selected.value.has(q.id)).map(q => q.id),
-  }),
-  onSuccess: () => {
-    qc.invalidateQueries({ queryKey: ['quizzes', fid] })
-    router.push(`/folders/${fid.value}`)
-  },
-  onError: (e: Error) => { submitError.value = e.message },
-})
-const pending = computed(() => startMut.isPending.value || saveMut.isPending.value)
+const pending = computed(() => startMut.isPending.value)
 
 function submit() {
   submitError.value = ''
   if (blocker.value) return
-  if (props.saved) return saveMut.mutate()
   startMut.mutate({
     mode: mode.value,
     count: count.value,
@@ -256,16 +201,10 @@ function submit() {
     <div class="flex items-center gap-3">
       <BackButton :to="`/folders/${fid}`" label="Back to notebook" />
       <div class="flex flex-col min-w-0">
-        <h1 class="m-0 text-[26px] font-extrabold tracking-tight leading-tight">{{ saved ? 'New saved quiz' : 'New quiz' }}</h1>
+        <h1 class="m-0 text-[26px] font-extrabold tracking-tight leading-tight">New quiz</h1>
         <span class="text-sm muted truncate">{{ folder?.name }}</span>
       </div>
     </div>
-
-    <!-- Name (saved quizzes) -->
-    <section v-if="saved" class="card px-4 pb-4 flex flex-col">
-      <h2 class="card-head"><label for="quiz-name">Name</label></h2>
-      <input id="quiz-name" v-model="name" class="input mt-3.5" placeholder="e.g. Week 1, networking" />
-    </section>
 
     <!-- Mode -->
     <section class="card px-4 pb-4 flex flex-col">
@@ -385,8 +324,8 @@ function submit() {
 
     <!-- Questions -->
     <section class="card px-4 pb-1.5 flex flex-col">
-      <h2 class="card-head">{{ saved ? 'Filters' : 'Questions' }}</h2>
-      <div v-if="!saved" class="h-[72px] flex items-center justify-between" role="group" aria-label="Number of questions">
+      <h2 class="card-head">Questions</h2>
+      <div class="h-[72px] flex items-center justify-between" role="group" aria-label="Number of questions">
         <button
           v-for="c in COUNTS" :key="c.value" type="button"
           class="relative w-[50px] h-12 border-0 bg-transparent text-[19px]"
@@ -397,7 +336,7 @@ function submit() {
           <span class="relative">{{ c.label }}</span>
         </button>
       </div>
-      <ToggleRow v-model="wrongOnly" label="Only questions I got wrong" hint="Skips anything you have answered right" :class="{ 'border-t-0!': saved }" />
+      <ToggleRow v-model="wrongOnly" label="Only questions I got wrong" hint="Skips anything you have answered right" />
       <ToggleRow v-model="flaggedOnly" label="Only flagged questions" hint="Questions you marked during a quiz" />
       <div v-if="wrongOnly && flaggedOnly" class="flex items-center justify-between gap-3 min-h-14 border-t border-hair">
         <span class="text-[15px]">Match</span>
@@ -412,46 +351,13 @@ function submit() {
       </div>
     </section>
 
-    <!-- Hand-pick (saved quizzes) -->
-    <section v-if="saved" class="card px-4 pb-3 flex flex-col gap-3">
-      <div class="card-head">
-        <h2 class="m-0 text-lg font-extrabold">Pick questions</h2>
-        <span class="text-sm font-semibold muted">{{ isFetching ? 'Loading…' : `${selected.size} of ${filteredQuestions.length}` }}</span>
-      </div>
-      <label class="h-[46px] flex items-center gap-2.5 px-3 rounded-lg border-[1.5px] border-line bg-card-sunk focus-within:border-accent">
-        <Search :size="18" class="muted shrink-0" />
-        <span class="sr-only">Search questions</span>
-        <input v-model="questionSearch" type="search" placeholder="Search questions" class="flex-1 min-w-0 border-0 bg-transparent text-base text-ink outline-none" />
-      </label>
-      <div class="flex items-center gap-1.5 flex-wrap">
-        <Shuffle :size="15" class="muted" aria-hidden="true" />
-        <span class="text-sm muted mr-1">Random</span>
-        <button v-for="n in [10, 20, 30, 50]" :key="n" type="button" class="btn-sm min-h-9! px-3!" @click="pickRandom(n)">{{ n }}</button>
-        <span class="flex-1" />
-        <button type="button" class="btn-text min-h-9!" @click="selected = new Set(filteredQuestions.map(q => q.id))">All</button>
-        <button type="button" class="btn-text min-h-9! text-muted!" @click="selected = new Set()">None</button>
-      </div>
-      <div class="max-h-[420px] overflow-y-auto -mx-4 px-4 border-t border-hair">
-        <button
-          v-for="q in filteredQuestions" :key="q.id" type="button"
-          class="w-full flex items-start gap-3 py-3 border-0 border-b border-solid border-hair bg-transparent text-left"
-          :aria-pressed="selected.has(q.id)" @click="toggleQuestion(q.id)"
-        >
-          <CheckMark :state="selected.has(q.id) ? 'on' : 'off'" class="mt-0.5" />
-          <span class="flex-1 min-w-0 text-[15px] leading-snug line-clamp-3">{{ q.content }}</span>
-          <span v-if="q.topic" class="shrink-0 text-xs font-bold px-2 py-0.5 rounded-md bg-hl text-ink">{{ q.topic }}</span>
-        </button>
-        <p v-if="!filteredQuestions.length && !isFetching" class="m-0 py-6 text-center text-[15px] muted">No questions match these filters.</p>
-      </div>
-    </section>
-
     <!-- Summary + start -->
     <section class="card p-4 flex flex-col gap-3 sticky bottom-3 shadow-[0_1px_0_var(--line),0_-8px_24px_var(--shadow)]">
       <p class="m-0 hand text-[19px] leading-snug">{{ summary }}</p>
       <p v-if="blocker" class="m-0 text-[15px] font-semibold text-pen-red">{{ blocker }}</p>
       <p v-if="submitError" class="m-0 text-[15px] font-semibold text-pen-red" role="alert">{{ submitError }}</p>
       <button type="button" class="btn btn-primary text-[17px]" :disabled="!!blocker || pending" @click="submit">
-        {{ pending ? (saved ? 'Saving…' : 'Starting…') : saved ? 'Save quiz' : 'Start quiz' }}
+        {{ pending ? 'Starting…' : 'Start quiz' }}
       </button>
     </section>
   </main>

@@ -195,7 +195,7 @@ const sourceBar = (groupId: number | null) => (groupId == null ? 'var(--rule)' :
           class="flex items-center gap-3.5 px-4 py-3.5 rounded-[10px] bg-accent text-on-accent hover:text-on-accent no-underline"
         >
           <span class="flex-1 flex flex-col gap-0.5">
-            <span class="text-[17px] font-bold">Pick up {{ a.quiz_name || 'the quick quiz' }}</span>
+            <span class="text-[17px] font-bold">Pick up the quick quiz</span>
             <span class="text-sm text-on-accent-muted">{{ a.answered }} of {{ a.total }} answered, {{ modeLabel(a.mode).toLowerCase() }} mode</span>
           </span>
           <Play :size="20" fill="currentColor" />

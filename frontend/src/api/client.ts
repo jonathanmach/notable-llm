@@ -73,19 +73,6 @@ export const api = {
     return req<string[]>('GET', `/topics${s ? `?${s}` : ''}`)
   },
 
-  // Saved quizzes
-  getQuizzes: (folderId: number) => req<QuizWithStats[]>('GET', `/folders/${folderId}/quizzes`),
-  createQuiz: (folderId: number, b: CreateQuizBody) =>
-    req<Quiz>('POST', `/folders/${folderId}/quizzes`, b),
-  deleteQuiz: (id: number) => req<void>('DELETE', `/quizzes/${id}`),
-  getQuizWithQuestions: (id: number) => req<QuizDetail>('GET', `/quizzes/${id}`),
-
-  // Play / retake
-  playQuiz: (quizId: number, mode?: string) =>
-    req<Attempt>('POST', `/quizzes/${quizId}/play`, { mode }),
-  retakeQuiz: (quizId: number, mode?: string) =>
-    req<Attempt>('POST', `/quizzes/${quizId}/retake`, { mode }),
-
   // Ephemeral attempt
   startEphemeral: (folderId: number, b: EphemeralBody) =>
     req<Attempt>('POST', `/folders/${folderId}/attempts`, b),
@@ -163,18 +150,6 @@ export interface Folder {
   id: number; parent_id: number | null; name: string; description: string; color: string; created_at: string
 }
 
-export interface Quiz {
-  id: number; folder_id: number; name: string; mode: string; created_at: string
-}
-
-export interface QuizWithStats extends Quiz {
-  question_count: number; last_score: number | null; last_total: number | null
-}
-
-export interface QuizDetail { quiz: Quiz; questions: Question[] }
-
-export interface CreateQuizBody { name: string; mode: string; question_ids: number[] }
-
 export interface EphemeralBody {
   mode: string
   question_ids?: number[]
@@ -188,12 +163,12 @@ export interface EphemeralBody {
 }
 
 export interface Attempt {
-  id: number; folder_id: number; quiz_id: number | null; mode: string
+  id: number; folder_id: number; mode: string
   started_at: string; completed_at: string | null; score: number; total: number
 }
 
 export interface ActiveAttempt extends Attempt {
-  answered: number; quiz_name: string
+  answered: number
 }
 
 export interface AttemptDetail {
@@ -212,6 +187,6 @@ export interface ResponseResult { response: Response; question: Question }
 export interface FolderAnalytics {
   score_over_time: Array<{ date: string; score: number; total: number; pct: number }>
   weak_topics: Array<{ topic: string; wrong: number; total: number; wrong_pct: number }>
-  history: Array<{ attempt_id: number; quiz_name: string; mode: string; score: number; total: number; completed_at: string }>
+  history: Array<{ attempt_id: number; mode: string; score: number; total: number; completed_at: string }>
   due_for_review: Array<{ id: number; content: string; topic: string }>
 }

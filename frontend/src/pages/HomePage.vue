@@ -44,7 +44,7 @@ const desk = computed<DeskItem[]>(() => {
 const mainItem = computed(() => desk.value[0])
 const otherItems = computed(() => desk.value.slice(1, 4))
 
-const quizTitle = (it: DeskItem) => `${it.attempt.quiz_name || 'Quick quiz'}, ${it.folder.name}`
+const quizTitle = (it: DeskItem) => `Quick quiz, ${it.folder.name}`
 const toGo = (a: ActiveAttempt) => Math.max(0, a.total - a.answered)
 
 function folderMeta(f: Folder, i: number): string {

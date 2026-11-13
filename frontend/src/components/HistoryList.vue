@@ -17,7 +17,7 @@ const rows = computed(() => props.history.slice().reverse().slice(0, props.limit
       class="row-divider flex items-center justify-between gap-3 min-h-[60px] py-2 no-underline text-ink hover:text-ink"
     >
       <span class="flex flex-col min-w-0">
-        <span class="text-base font-semibold truncate">{{ h.quiz_name || 'Quick quiz' }}</span>
+        <span class="text-base font-semibold truncate">Quick quiz</span>
         <span class="text-[13px] muted">{{ fmtDay(h.completed_at) }}, {{ fmtTime(h.completed_at) }} · {{ modeLabel(h.mode) }}</span>
       </span>
       <span
