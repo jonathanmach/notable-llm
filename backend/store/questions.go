@@ -189,3 +189,23 @@ func (s *QuestionStore) Count(ctx context.Context, sourceID uint) (int, error) {
 	err := s.db.WithContext(ctx).Model(&models.Question{}).Where("data_source_id = ?", sourceID).Count(&n).Error
 	return int(n), err
 }
+
+// TopicCount is how many questions in a source have a topic.
+type TopicCount struct {
+	SourceID uint
+	Topic    string
+	Count    int
+}
+
+// TopicCounts returns the number of questions per topic in every source,
+// biggest topics first within a source.
+func (s *QuestionStore) TopicCounts(ctx context.Context) ([]TopicCount, error) {
+	var out []TopicCount
+	err := s.db.WithContext(ctx).Model(&models.Question{}).
+		Select("data_source_id AS source_id, topic, COUNT(*) AS count").
+		Where("topic != ''").
+		Group("data_source_id, topic").
+		Order("data_source_id, count DESC, topic").
+		Scan(&out).Error
+	return out, err
+}

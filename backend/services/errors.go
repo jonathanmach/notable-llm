@@ -16,6 +16,17 @@ import (
 // Wrap it to name the thing: fmt.Errorf("choice %w", ErrNotFound) → "choice not found".
 var ErrNotFound = store.ErrNotFound
 
+// notFound returns an error that matches ErrNotFound (errors.Is) but carries
+// its own message, e.g. one that lists what does exist.
+func notFound(format string, args ...any) error {
+	return &notFoundError{msg: fmt.Sprintf(format, args...)}
+}
+
+type notFoundError struct{ msg string }
+
+func (e *notFoundError) Error() string        { return e.msg }
+func (e *notFoundError) Is(target error) bool { return target == ErrNotFound }
+
 // ValidationError means the input breaks a rule. Message is safe to show to
 // the user. When the input is a list (e.g. questions to import), Problems
 // names each bad item so it can be fixed and sent again.

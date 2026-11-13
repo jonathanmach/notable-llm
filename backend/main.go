@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"log"
 	"mime"
@@ -9,12 +10,14 @@ import (
 	"path/filepath"
 	"quiz-app/backend/db"
 	"quiz-app/backend/handlers"
+	"quiz-app/backend/mcpserver"
 	"quiz-app/backend/services"
 	"quiz-app/backend/store"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/go-chi/cors"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"gorm.io/gorm"
 )
 
@@ -23,36 +26,70 @@ func main() {
 	if dbPath == "" {
 		dbPath = "../data/quiz.db"
 	}
-	port := os.Getenv("PORT")
-	if port == "" {
-		port = "8090"
-	}
-
 	gdb, err := db.Open(dbPath)
 	if err != nil {
 		log.Fatal(err)
 	}
-	api := newApp(gdb)
+	svc := newServices(gdb)
 
+	// "quiz-app mcp" runs the MCP server on stdin/stdout for a local client
+	// (MCP Inspector, Claude Code). stdout carries the protocol, so nothing
+	// else may print there; the log package writes to stderr.
+	if len(os.Args) > 1 && os.Args[1] == "mcp" {
+		server := mcpserver.New(mcpserver.Services{Library: svc.library})
+		if err := server.Run(context.Background(), &mcp.StdioTransport{}); err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
+
+	port := os.Getenv("PORT")
+	if port == "" {
+		port = "8090"
+	}
 	staticDir := filepath.Join(filepath.Dir(os.Args[0]), "static")
-	r := newRouter(api, staticDir, true)
+	r := newRouter(svc.api(), staticDir, true)
 
 	fmt.Printf("Quiz API listening on :%s\n", port)
 	log.Fatal(http.ListenAndServe(":"+port, r))
 }
 
-// newApp wires the layers together: database → store → services → REST
-// handlers. Each layer gets what it needs passed in; nothing reaches for a
-// global. Tests call this with their own temporary database.
-func newApp(gdb *gorm.DB) *handlers.API {
+// appServices holds one instance of every service. The REST API and the MCP
+// server are both built from it, so they share the same rules and store.
+type appServices struct {
+	notebooks *services.Notebooks
+	groups    *services.Groups
+	sources   *services.Sources
+	questions *services.Questions
+	attempts  *services.Attempts
+	analytics *services.Analytics
+	library   *services.Library
+}
+
+// newServices wires database → store → services. Nothing reaches for a
+// global; tests call this with their own temporary database.
+func newServices(gdb *gorm.DB) appServices {
 	st := store.New(gdb)
+	return appServices{
+		notebooks: services.NewNotebooks(st),
+		groups:    services.NewGroups(st),
+		sources:   services.NewSources(st),
+		questions: services.NewQuestions(st),
+		attempts:  services.NewAttempts(st),
+		analytics: services.NewAnalytics(st),
+		library:   services.NewLibrary(st),
+	}
+}
+
+// api builds the REST layer on the services.
+func (s appServices) api() *handlers.API {
 	return handlers.New(handlers.Services{
-		Notebooks: services.NewNotebooks(st),
-		Groups:    services.NewGroups(st),
-		Sources:   services.NewSources(st),
-		Questions: services.NewQuestions(st),
-		Attempts:  services.NewAttempts(st),
-		Analytics: services.NewAnalytics(st),
+		Notebooks: s.notebooks,
+		Groups:    s.groups,
+		Sources:   s.sources,
+		Questions: s.questions,
+		Attempts:  s.attempts,
+		Analytics: s.analytics,
 	})
 }
 

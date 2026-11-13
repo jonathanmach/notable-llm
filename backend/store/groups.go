@@ -74,3 +74,10 @@ func (s *GroupStore) Delete(ctx context.Context, ids []uint) error {
 func (s *GroupStore) DeleteInFolders(ctx context.Context, folderIDs []uint) error {
 	return s.db.WithContext(ctx).Where("folder_id IN ?", folderIDs).Delete(&models.DataSourceFolder{}).Error
 }
+
+// ListAll returns every group in every notebook.
+func (s *GroupStore) ListAll(ctx context.Context) ([]models.DataSourceFolder, error) {
+	var out []models.DataSourceFolder
+	err := s.db.WithContext(ctx).Order("id").Find(&out).Error
+	return out, err
+}

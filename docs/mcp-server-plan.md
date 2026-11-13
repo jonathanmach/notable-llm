@@ -235,6 +235,18 @@ All 9 JSON files in `data/` and all 500 questions in the database already pass t
 - **Exercise:** change a field's `jsonschema` description and watch the schema change in the Inspector.
 - **Check:** you can call `list_library` from the Inspector and see your notebooks.
 
+#### Phase 2 decisions
+
+| Decision | Choice | Why | Rejected |
+|---|---|---|---|
+| `list_library` scope | Notebooks, groups and sources with question counts and topics; optional `notebook` (name or id, includes nested notebooks) | One call gives the model its map; the filter keeps it small as the library grows | Tree without topics (needs a second call); notebooks only (REST-style drill-down) |
+| What the model reads | A text outline in `content`, typed JSON in `structuredContent` | Hosts show the model `content`; an outline is far more compact than JSON and has ids inline | The SDK default (JSON copied into `content`) |
+| Structured shape | Flat lists (notebooks, groups, sources) with parent ids | The SDK can't generate a schema for recursive types (it panicked at startup); flat rows are easy to filter | Hand-written recursive schema with `$ref`; no output schema |
+| Server instructions | Short orientation (what the things are, call `list_library` first, the app runs quizzes) | Cheap and in context every turn, so keep it short; detailed rules go in a resource/prompt | None; a detailed guide |
+| Entry point | `quiz-app mcp` subcommand on stdio | One binary and one wiring (`newServices`) for REST and MCP | A separate `cmd/` binary |
+
+Observed on the first run: topic names have drifted (`IAM`, `IAM Roles`, `IAM Policies`; `Kubernetes`, `Google Kubernetes Engine`, `GKE Clusters`). New questions should reuse existing topic names: say so in `add_questions` and the question-format guide.
+
 ### Phase 3: Notebooks and sources
 **Learn:** write tools: validation errors the model can fix, idempotency, dry runs.
 - Implement `create_notebook`, `create_source` (with the group path), `add_questions` and `find_questions`.

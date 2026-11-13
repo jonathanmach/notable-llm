@@ -74,3 +74,10 @@ func (s *SourceStore) Create(ctx context.Context, ds *models.DataSource) error {
 func (s *SourceStore) Save(ctx context.Context, ds *models.DataSource) error {
 	return s.db.WithContext(ctx).Save(ds).Error
 }
+
+// ListAll returns every source in every notebook.
+func (s *SourceStore) ListAll(ctx context.Context) ([]models.DataSource, error) {
+	var out []models.DataSource
+	err := s.db.WithContext(ctx).Order("id").Find(&out).Error
+	return out, err
+}
