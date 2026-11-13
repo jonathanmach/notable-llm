@@ -63,6 +63,16 @@ func (a *api) do(method, path string, body any) (int, []byte) {
 	return rec.Code, rec.Body.Bytes()
 }
 
+// doRaw sends body exactly as given, for testing malformed requests.
+func (a *api) doRaw(method, path, body string) (int, []byte) {
+	a.t.Helper()
+	req := httptest.NewRequest(method, path, strings.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	a.srv.ServeHTTP(rec, req)
+	return rec.Code, rec.Body.Bytes()
+}
+
 // json sends a request, checks the status and decodes the body into out.
 func (a *api) json(method, path string, body any, wantStatus int, out any) {
 	a.t.Helper()
@@ -196,6 +206,25 @@ func TestFolders_UpdateIsPartial(t *testing.T) {
 		if num(it["id"]) == num(f["id"]) && it["parent_id"] != nil {
 			t.Fatalf("parent_id not cleared in DB: %v", it)
 		}
+	}
+}
+
+func TestFolders_UpdateRejectsMalformedBody(t *testing.T) {
+	a := newAPI(t)
+	var f obj
+	a.json("POST", "/api/folders", obj{"name": "keep", "color": "#abc"}, 200, &f)
+	p := fmt.Sprintf("/api/folders/%d", num(f["id"]))
+	// Valid JSON up to "name", then cut off: must not be half-applied.
+	if code, _ := a.doRaw("PUT", p, `{"name": "changed", "color": `); code != 400 {
+		t.Fatalf("malformed body: %d, want 400", code)
+	}
+	var list []obj
+	a.json("GET", "/api/folders", nil, 200, &list)
+	if list[0]["name"] != "keep" || list[0]["color"] != "#abc" {
+		t.Fatalf("notebook changed by a rejected request: %v", list[0])
+	}
+	if code, _ := a.doRaw("PUT", "/api/folders/999", `{"name":`); code != 404 {
+		t.Errorf("missing notebook with malformed body: %d, want 404", code)
 	}
 }
 

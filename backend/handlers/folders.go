@@ -1,7 +1,6 @@
 package handlers
 
 import (
-	"encoding/json"
 	"net/http"
 	"quiz-app/backend/services"
 )
@@ -29,10 +28,16 @@ func (a *API) CreateFolder(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *API) UpdateFolder(w http.ResponseWriter, r *http.Request) {
+	ctx, id := r.Context(), idParam(r, "id")
+	if _, err := a.notebooks.Get(ctx, id); err != nil {
+		writeError(w, err)
+		return
+	}
 	var in services.UpdateNotebookInput
-	// A malformed body is ignored rather than rejected, as before.
-	_ = json.NewDecoder(r.Body).Decode(&in)
-	f, err := a.notebooks.Update(r.Context(), idParam(r, "id"), in)
+	if !decode(w, r, &in) {
+		return
+	}
+	f, err := a.notebooks.Update(ctx, id, in)
 	if err != nil {
 		writeError(w, err)
 		return

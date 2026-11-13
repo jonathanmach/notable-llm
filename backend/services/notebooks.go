@@ -21,6 +21,10 @@ func (n *Notebooks) List(ctx context.Context) ([]models.Folder, error) {
 	return n.store.Folders.List(ctx)
 }
 
+func (n *Notebooks) Get(ctx context.Context, id uint) (*models.Folder, error) {
+	return n.store.Folders.Get(ctx, id)
+}
+
 type CreateNotebookInput struct {
 	Name        string `json:"name"`
 	Description string `json:"description"`
