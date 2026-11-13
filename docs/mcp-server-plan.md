@@ -255,7 +255,22 @@ Observed on the first run: topic names have drifted (`IAM`, `IAM Roles`, `IAM Po
 - **Exercise:** ask Claude Code to create a notebook and write 10 questions from a page of notes. Read the tool calls it makes. Did it check first? Did it fix its own errors?
 - **Check:** the new notebook and source show up in the app on your phone, and a quick quiz built from them plays correctly.
 
-### Phase 4: Streamable HTTP inside the main server
+### Phase 4: Streamable HTTP inside the main server (done early, during Phase 2)
+
+#### Phase 4 decisions
+
+| Decision | Choice | Why | Rejected |
+|---|---|---|---|
+| Where `/mcp` lives | Same port as the app, path `/mcp` | One port and one container; Claude Code on the Pi uses `http://127.0.0.1:5173/mcp`, other devices `https://quizz.dev.m4.casa/mcp` | A second port bound to 127.0.0.1 only; a second port behind Caddy with a token |
+| Who can reach it | Whoever reaches `quizz.dev.m4.casa`: the LAN (`192.168.1.0/24`, IPv6 LAN) and the tailnet, per `ufw`. Accepted as fine. Not reachable from the internet | Your network, your devices | Restricting before write tools exist (Phase 5 remains the place to add a token if that changes) |
+| Sessions | Stateless (`StreamableHTTPOptions.Stateless`) | Survives container restarts; state lives in SQLite | Stateful sessions (needed only for elicitation, Phase 6) |
+| CORS | `/mcp` is mounted outside the chi router, so the app's allow-all CORS doesn't apply; the SDK's cross-origin protection does | Web pages in your browser must not be able to call or read `/mcp` | Mounting `/mcp` inside the router |
+| Localhost protection | Left on; it never triggers in Docker | The SDK checks the server-side address, which inside the container is never localhost (Docker's port mapping and Caddy both arrive on the container IP) | Disabling it |
+
+The stdio subcommand (`quiz-app mcp`) stays for the Inspector and for `docker exec -i quiz-app-quiz-1 ./quiz-app mcp`.
+
+Original plan for this phase:
+
 **Learn:** HTTP transport, sessions vs stateless mode, DNS-rebinding protection.
 - `mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return srv }, &mcp.StreamableHTTPOptions{...})`, mounted at `/mcp` in `main.go`.
 - Decide **stateful or stateless**. Stateless (`Stateless: true`, each request is independent) is simpler and survives restarts. Stateful is needed only for server→client requests such as elicitation. Recommendation: **stateless now.** Everything worth keeping is already in SQLite. Revisit in Phase 6.

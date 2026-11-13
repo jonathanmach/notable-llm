@@ -36,8 +36,7 @@ func main() {
 	// (MCP Inspector, Claude Code). stdout carries the protocol, so nothing
 	// else may print there; the log package writes to stderr.
 	if len(os.Args) > 1 && os.Args[1] == "mcp" {
-		server := mcpserver.New(mcpserver.Services{Library: svc.library})
-		if err := server.Run(context.Background(), &mcp.StdioTransport{}); err != nil {
+		if err := svc.mcp().Run(context.Background(), &mcp.StdioTransport{}); err != nil {
 			log.Fatal(err)
 		}
 		return
@@ -48,7 +47,7 @@ func main() {
 		port = "8090"
 	}
 	staticDir := filepath.Join(filepath.Dir(os.Args[0]), "static")
-	r := newRouter(svc.api(), staticDir, true)
+	r := newRouter(svc.api(), svc.mcpHTTP(), staticDir, true)
 
 	fmt.Printf("Quiz API listening on :%s\n", port)
 	log.Fatal(http.ListenAndServe(":"+port, r))
@@ -93,9 +92,43 @@ func (s appServices) api() *handlers.API {
 	})
 }
 
-// newRouter builds the HTTP router: middleware, the frontend (when staticDir
-// exists) and the /api routes. Tests call it directly with logging off.
-func newRouter(api *handlers.API, staticDir string, logRequests bool) http.Handler {
+// mcp builds the MCP server on the services.
+func (s appServices) mcp() *mcp.Server {
+	return mcpserver.New(mcpserver.Services{Library: s.library})
+}
+
+// mcpHTTP serves the MCP server over Streamable HTTP. It is stateless: each
+// request stands alone, so clients survive restarts and nothing is kept in
+// memory between calls (everything lasting is in SQLite).
+func (s appServices) mcpHTTP() http.Handler {
+	server := s.mcp()
+	return mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return server },
+		&mcp.StreamableHTTPOptions{Stateless: true})
+}
+
+// newRouter builds the HTTP handler: /mcp (when mcpHandler isn't nil), the
+// /api routes and the frontend (when staticDir exists). Tests call it
+// directly with logging off.
+//
+// /mcp sits outside the chi router on purpose: the router's CORS middleware
+// allows every origin, which must not apply to the MCP endpoint. The SDK
+// applies its own cross-origin protection there.
+func newRouter(api *handlers.API, mcpHandler http.Handler, staticDir string, logRequests bool) http.Handler {
+	app := newAppRouter(api, staticDir, logRequests)
+	if mcpHandler == nil {
+		return app
+	}
+	if logRequests {
+		mcpHandler = middleware.Logger(mcpHandler)
+	}
+	mux := http.NewServeMux()
+	mux.Handle("/mcp", mcpHandler)
+	mux.Handle("/", app)
+	return mux
+}
+
+// newAppRouter is the app itself: middleware, frontend and /api.
+func newAppRouter(api *handlers.API, staticDir string, logRequests bool) http.Handler {
 	r := chi.NewRouter()
 	if logRequests {
 		r.Use(middleware.Logger)

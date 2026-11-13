@@ -42,7 +42,7 @@ func newAPI(t *testing.T) *api {
 			sqlDB.Close()
 		}
 	})
-	return &api{t: t, srv: newRouter(newServices(gdb).api(), filepath.Join(dir, "no-static"), false), dir: dir, db: gdb}
+	return &api{t: t, srv: newRouter(newServices(gdb).api(), nil, filepath.Join(dir, "no-static"), false), dir: dir, db: gdb}
 }
 
 // do sends a request and returns the status code and raw body.
