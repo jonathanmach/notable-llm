@@ -1,16 +1,29 @@
+// Package db opens the SQLite database and brings its schema up to date.
+//
+// The schema is owned by the SQL migrations in migrations/, applied in order
+// by goose (github.com/pressly/goose) every time the app starts. GORM's
+// AutoMigrate is not used: to change the schema, add the next numbered
+// migration file and update the matching struct in models. TestSchemaMatchesModels
+// fails if the two drift apart.
 package db
 
 import (
+	"context"
+	"embed"
 	"fmt"
-	"quiz-app/backend/models"
+	"io/fs"
 
+	"github.com/pressly/goose/v3"
 	"gorm.io/driver/sqlite"
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
 )
 
+//go:embed migrations/*.sql
+var migrationFiles embed.FS
+
 // Open connects to the SQLite database at dsn, enables WAL and foreign keys,
-// and migrates the schema.
+// and applies any pending migrations.
 func Open(dsn string) (*gorm.DB, error) {
 	gdb, err := gorm.Open(sqlite.Open(dsn), &gorm.Config{
 		Logger: logger.Default.LogMode(logger.Silent),
@@ -26,17 +39,15 @@ func Open(dsn string) (*gorm.DB, error) {
 	sqlDB.Exec("PRAGMA journal_mode=WAL;")
 	sqlDB.Exec("PRAGMA foreign_keys=ON;")
 
-	if err := gdb.AutoMigrate(
-		&models.DataSource{},
-		&models.DataSourceFolder{},
-		&models.Question{},
-		&models.Choice{},
-		&models.Folder{},
-		&models.AttemptQ{},
-		&models.Attempt{},
-		&models.Response{},
-		&models.FlaggedQuestion{},
-	); err != nil {
+	migrations, err := fs.Sub(migrationFiles, "migrations")
+	if err != nil {
+		return nil, err
+	}
+	provider, err := goose.NewProvider(goose.DialectSQLite3, sqlDB, migrations)
+	if err != nil {
+		return nil, fmt.Errorf("load migrations: %w", err)
+	}
+	if _, err := provider.Up(context.Background()); err != nil {
 		return nil, fmt.Errorf("migrate: %w", err)
 	}
 	return gdb, nil

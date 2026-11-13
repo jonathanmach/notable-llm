@@ -2,6 +2,15 @@ package models
 
 import "time"
 
+// All returns one value of every model stored in the database. The schema
+// test uses it to check the migrations create what the models expect.
+func All() []any {
+	return []any{
+		&Folder{}, &DataSourceFolder{}, &DataSource{}, &Question{}, &Choice{},
+		&Attempt{}, &AttemptQ{}, &Response{}, &FlaggedQuestion{},
+	}
+}
+
 type DataSource struct {
 	ID                 uint      `gorm:"primaryKey" json:"id"`
 	FolderID           uint      `json:"folder_id"`
