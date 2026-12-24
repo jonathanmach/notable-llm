@@ -134,7 +134,7 @@ export interface Choice {
 
 export interface Question {
   id: number; data_source_id: number; content: string
-  explanation: string; topic: string; type: string; choices: Choice[]
+  explanation: string; topic: string; category: string; type: string; choices: Choice[]
 }
 
 export interface QuestionParams {

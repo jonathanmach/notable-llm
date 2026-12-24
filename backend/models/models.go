@@ -41,6 +41,7 @@ type Question struct {
 	Content     string   `json:"content"`
 	Explanation string   `json:"explanation"`
 	Topic       string   `json:"topic"`
+	Category    string   `json:"category"` // broader area, such as "System Design"; may be empty
 	Type        string   `json:"type"`
 	Flagged     bool     `json:"flagged"`
 	Choices     []Choice `gorm:"foreignKey:QuestionID" json:"choices,omitempty"`
