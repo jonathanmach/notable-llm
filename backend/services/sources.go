@@ -37,6 +37,7 @@ type QuestionInput struct {
 	Correct     int      `json:"correct"`
 	Explanation string   `json:"explanation"`
 	Topic       string   `json:"topic"`
+	Category    string   `json:"category"`
 	Flagged     bool     `json:"flagged"`
 }
 
@@ -204,6 +205,7 @@ func newQuestion(sourceID uint, it QuestionInput) *models.Question {
 		Content:      it.Question,
 		Explanation:  it.Explanation,
 		Topic:        it.Topic,
+		Category:     it.Category,
 		Type:         "mcq",
 		Flagged:      it.Flagged,
 	}

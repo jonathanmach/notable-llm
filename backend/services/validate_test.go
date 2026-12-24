@@ -24,6 +24,7 @@ func TestValidateQuestions(t *testing.T) {
 	}{
 		{"valid", func(q *QuestionInput) {}, nil},
 		{"no id is fine", func(q *QuestionInput) { q.ID = "" }, nil},
+		{"a category is fine", func(q *QuestionInput) { q.Category = "Architecture" }, nil},
 		{"two options is enough", func(q *QuestionInput) { q.Options = q.Options[:2] }, nil},
 		{"empty question", func(q *QuestionInput) { q.Question = "  " }, []string{"question"}},
 		{"empty explanation", func(q *QuestionInput) { q.Explanation = "" }, []string{"explanation"}},
@@ -35,6 +36,7 @@ func TestValidateQuestions(t *testing.T) {
 		{"empty option", func(q *QuestionInput) { q.Options[2] = " " }, []string{"options[2]"}},
 		{"repeated option", func(q *QuestionInput) { q.Options[3] = " cloud  RUN" }, []string{"options[3]"}},
 		{"question too long", func(q *QuestionInput) { q.Question = strings.Repeat("x", maxQuestionLen+1) }, []string{"question"}},
+		{"category too long", func(q *QuestionInput) { q.Category = strings.Repeat("x", maxCategoryLen+1) }, []string{"category"}},
 		{"several problems at once", func(q *QuestionInput) { q.Topic = ""; q.Correct = 9 }, []string{"topic", "correct"}},
 	}
 	for _, c := range cases {

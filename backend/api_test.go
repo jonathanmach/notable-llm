@@ -450,6 +450,34 @@ func TestSources_ImportRejectsBadQuestions(t *testing.T) {
 	}
 }
 
+func TestSources_ImportCategory(t *testing.T) {
+	a := newAPI(t)
+	fid := a.folder("nb")
+	qs := []obj{
+		{"id": "with", "question": "With?", "options": []string{"a", "b"}, "correct": 0, "explanation": "e", "topic": "t", "category": "System Design"},
+		{"id": "without", "question": "Without?", "options": []string{"a", "b"}, "correct": 0, "explanation": "e", "topic": "t"},
+	}
+	b, _ := json.Marshal(qs)
+	path := filepath.Join(a.dir, "categories.json")
+	os.WriteFile(path, b, 0o644)
+	a.json("POST", fmt.Sprintf("/api/folders/%d/datasources/import", fid), obj{"name": "categories", "file_path": path}, 200, nil)
+
+	// The quiz screen reads the questions from the attempt.
+	var att obj
+	a.json("POST", fmt.Sprintf("/api/folders/%d/attempts", fid), obj{"mode": "practice"}, 200, &att)
+	var detail struct {
+		Questions []obj `json:"questions"`
+	}
+	a.json("GET", fmt.Sprintf("/api/attempts/%d", num(att["id"])), nil, 200, &detail)
+	got := map[any]any{}
+	for _, q := range detail.Questions {
+		got[q["external_id"]] = q["category"]
+	}
+	if len(got) != 2 || got["with"] != "System Design" || got["without"] != "" {
+		t.Fatalf("categories: %v", got)
+	}
+}
+
 func TestSources_ImportTwiceMakesTwoSources(t *testing.T) {
 	// Each import creates a new source; duplicates are only detected within
 	// a source. To add to an existing source, use AddQuestions.
