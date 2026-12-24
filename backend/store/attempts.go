@@ -3,7 +3,7 @@ package store
 import (
 	"context"
 	"errors"
-	"quiz-app/backend/models"
+	"notable-llm/backend/models"
 
 	"gorm.io/gorm"
 )

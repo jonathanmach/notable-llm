@@ -2,7 +2,7 @@ package db
 
 import (
 	"path/filepath"
-	"quiz-app/backend/models"
+	"notable-llm/backend/models"
 	"slices"
 	"strings"
 	"testing"

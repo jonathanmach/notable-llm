@@ -2,7 +2,7 @@ package handlers
 
 import (
 	"net/http"
-	"quiz-app/backend/services"
+	"notable-llm/backend/services"
 )
 
 func (a *API) ListDataSourceFolders(w http.ResponseWriter, r *http.Request) {

@@ -2,7 +2,7 @@ package services
 
 import (
 	"context"
-	"quiz-app/backend/store"
+	"notable-llm/backend/store"
 	"time"
 )
 

@@ -4,8 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"quiz-app/backend/models"
-	"quiz-app/backend/store"
+	"notable-llm/backend/models"
+	"notable-llm/backend/store"
 	"time"
 )
 

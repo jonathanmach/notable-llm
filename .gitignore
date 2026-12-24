@@ -7,7 +7,7 @@ frontend/dist-ssr/
 # built frontend served by the Go backend
 backend/static/
 # compiled Go binary
-backend/quiz-app
+backend/notable-llm
 *.exe
 
 # --- Database (SQLite runtime data + WAL/SHM sidecars) ---

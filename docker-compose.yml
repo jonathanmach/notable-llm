@@ -1,8 +1,8 @@
 services:
-  quiz:
+  app:
     build: .
     ports:
-      - "127.0.0.1:5173:8090"   # Caddy: quizz.dev.m4.casa
+      - "127.0.0.1:5173:8090"   # Caddy: notable-llm.dev.m4.casa
       - "172.17.0.1:5173:8090"
     volumes:
       - ./data:/data

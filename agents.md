@@ -1,4 +1,4 @@
-# Quiz App — Agent Context
+# Notable LLM — Agent Context
 
 Personal quiz app running on a Raspberry Pi. Single user, no authentication. The goal is a fast, mobile-friendly study tool inspired by Gemini's quiz UX.
 
@@ -14,7 +14,7 @@ Personal quiz app running on a Raspberry Pi. Single user, no authentication. The
 ## Project Layout
 
 ```
-quiz-app/
+notable-llm/
 ├── backend/
 │   ├── main.go               # wiring: db.Open → store → services → handlers; router; port env var (default 8090)
 │   ├── api_test.go           # HTTP tests for every endpoint (real router + temp SQLite)

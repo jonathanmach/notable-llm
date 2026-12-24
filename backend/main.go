@@ -8,11 +8,11 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"quiz-app/backend/db"
-	"quiz-app/backend/handlers"
-	"quiz-app/backend/mcpserver"
-	"quiz-app/backend/services"
-	"quiz-app/backend/store"
+	"notable-llm/backend/db"
+	"notable-llm/backend/handlers"
+	"notable-llm/backend/mcpserver"
+	"notable-llm/backend/services"
+	"notable-llm/backend/store"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
@@ -32,7 +32,7 @@ func main() {
 	}
 	svc := newServices(gdb)
 
-	// "quiz-app mcp" runs the MCP server on stdin/stdout for a local client
+	// "notable-llm mcp" runs the MCP server on stdin/stdout for a local client
 	// (MCP Inspector, Claude Code). stdout carries the protocol, so nothing
 	// else may print there; the log package writes to stderr.
 	if len(os.Args) > 1 && os.Args[1] == "mcp" {

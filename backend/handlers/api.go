@@ -8,7 +8,7 @@ import (
 	"errors"
 	"log"
 	"net/http"
-	"quiz-app/backend/services"
+	"notable-llm/backend/services"
 	"strconv"
 
 	"github.com/go-chi/chi/v5"

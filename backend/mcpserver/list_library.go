@@ -3,7 +3,7 @@ package mcpserver
 import (
 	"context"
 	"fmt"
-	"quiz-app/backend/services"
+	"notable-llm/backend/services"
 	"strings"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"

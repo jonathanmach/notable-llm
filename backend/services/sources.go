@@ -6,9 +6,9 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"quiz-app/backend/models"
-	"quiz-app/backend/opt"
-	"quiz-app/backend/store"
+	"notable-llm/backend/models"
+	"notable-llm/backend/opt"
+	"notable-llm/backend/store"
 	"time"
 )
 

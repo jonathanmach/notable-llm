@@ -1,4 +1,4 @@
-module quiz-app/backend
+module notable-llm/backend
 
 go 1.27.4
 

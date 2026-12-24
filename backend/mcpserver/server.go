@@ -5,7 +5,7 @@
 package mcpserver
 
 import (
-	"quiz-app/backend/services"
+	"notable-llm/backend/services"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -24,7 +24,7 @@ The app builds and runs the quizzes itself; this server only manages content.`
 // New returns an MCP server with every tool registered. It isn't tied to a
 // transport: run it over stdio or mount it on HTTP.
 func New(s Services) *mcp.Server {
-	server := mcp.NewServer(&mcp.Implementation{Name: "quiz-app", Title: "Quiz app", Version: "0.1.0"},
+	server := mcp.NewServer(&mcp.Implementation{Name: "notable-llm", Title: "Notable LLM", Version: "0.1.0"},
 		&mcp.ServerOptions{Instructions: instructions})
 	addListLibrary(server, s.Library)
 	return server

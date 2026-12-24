@@ -4,9 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"quiz-app/backend/models"
-	"quiz-app/backend/opt"
-	"quiz-app/backend/store"
+	"notable-llm/backend/models"
+	"notable-llm/backend/opt"
+	"notable-llm/backend/store"
 )
 
 // Notebooks manages notebooks (models.Folder): nested containers for groups,

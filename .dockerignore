@@ -2,6 +2,6 @@
 frontend/node_modules.root-owned
 frontend/dist
 backend/static
-backend/quiz-app
+backend/notable-llm
 data
 .git

@@ -2,7 +2,7 @@ package services
 
 import (
 	"fmt"
-	"quiz-app/backend/store"
+	"notable-llm/backend/store"
 	"strings"
 )
 

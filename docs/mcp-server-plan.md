@@ -1,6 +1,6 @@
-# MCP Server for Quiz App: Plan and Learning Guide
+# MCP Server for Notable LLM: Plan and Learning Guide
 
-This plan does two things. It adds a Model Context Protocol (MCP) server to the quiz-app, and it teaches how MCP servers are designed while you build one. Each phase starts with the idea you need, then lists the work, then a check you can run yourself.
+This plan does two things. It adds a Model Context Protocol (MCP) server to notable-llm, and it teaches how MCP servers are designed while you build one. Each phase starts with the idea you need, then lists the work, then a check you can run yourself.
 
 **Scope: creating content.** The assistant builds the library: notebooks, sources (question banks) and the questions in them. You build and take quizzes in the app. The MCP server doesn't create or run quizzes.
 
@@ -35,7 +35,7 @@ Then you open the app on your phone, and the notebook, source or questions are t
 └──────────────────────────┼────────────────────────────────┘
                            │  JSON-RPC 2.0 over a transport
                            ▼
-                   MCP server (quiz-app)  ──►  SQLite
+                   MCP server (notable-llm)  ──►  SQLite
 ```
 
 - **Host**: the app you talk to. It owns the LLM, the UI and the permission prompts.
@@ -72,7 +72,7 @@ Clients support these unevenly. Tools work everywhere. Resources and prompts are
 | How | The host starts your binary and talks over stdin/stdout | The server listens on an HTTP endpoint (`POST /mcp`, with SSE for streaming) |
 | Good for | Local tools, development | Shared or remote servers, one process serving many clients |
 | Auth | None needed (it's your process) | Your job (bearer token or OAuth) |
-| Quiz-app fit | A `quiz-app mcp` subcommand, useful for learning and tests | Mounted at `/mcp` on the existing Chi router. This is the main target |
+| Notable LLM fit | A `notable-llm mcp` subcommand, useful for learning and tests | Mounted at `/mcp` on the existing Chi router. This is the main target |
 
 **Lesson 3: the server logic doesn't depend on the transport.** In the Go SDK you build one `*mcp.Server` and then either `server.Run(ctx, &mcp.StdioTransport{})` or wrap it in `mcp.NewStreamableHTTPHandler(...)`.
 
@@ -91,7 +91,7 @@ They work together. With the MCP server in place, the skill loses its last steps
 
 **Words used in this plan.** UI "notebook" = `Folder` (nests through `ParentID`). UI "group" = `DataSourceFolder` (organises sources inside a notebook; nests). UI "source" = `DataSource` (a question bank). A quiz is always a quick quiz: an `Attempt` built on the fly (saved quizzes were removed in Phase 1).
 
-- **Backend**: Go (1.23.4 when this plan was written; 1.27.4 since Phase 1), Chi, GORM, SQLite, one binary on `:8090`. Docker binds `127.0.0.1:5173` and `172.17.0.1:5173`, and Caddy publishes it as `quizz.dev.m4.casa`.
+- **Backend**: Go (1.23.4 when this plan was written; 1.27.4 since Phase 1), Chi, GORM, SQLite, one binary on `:8090`. Docker binds `127.0.0.1:5173` and `172.17.0.1:5173`, and Caddy publishes it as `notable-llm.dev.m4.casa`.
 - **Logic lives inside HTTP handlers**, tied to `http.ResponseWriter`/`*http.Request`. An MCP tool can't call those cleanly.
 - **The write path is fragile:**
   - `services.ImportJSON` only reads a file path *on the server*. A remote assistant can't use it: the file is on your laptop or in the conversation, not inside the container.
@@ -135,7 +135,7 @@ They work together. With the MCP server in place, the skill loses its last steps
 5. **Do the whole job in one call.** `create_source` with `group: "Domain 2 / Networking"` creates the groups it needs, instead of three separate calls. `add_questions` takes the whole batch, not one question per call.
 6. **Accept the names people use.** `notebook: "AWS SAA"` works as well as `notebook_id: 7`. If a name matches more than one, return an error listing the matches so the model can pick.
 7. **Names and descriptions are prompts.** The model chooses a tool using only its `name`, `description` and input schema. Say *when* to use it and *what it returns*: "Use this after create_source to add more questions. Questions are checked first; on errors nothing is stored and each error names the item." Give every field a description (Go: `jsonschema:"..."` struct tags) and use enums where possible (`mode: practice|exam|review`).
-8. **Return what comes next.** Return IDs (for the next call), counts, a short summary, and an app link (`https://quizz.dev.m4.casa/folders/7`), so both the model and you know what happened. Use `structuredContent` (from the Go SDK's typed `Out`) plus a short text summary.
+8. **Return what comes next.** Return IDs (for the next call), counts, a short summary, and an app link (`https://notable-llm.dev.m4.casa/folders/7`), so both the model and you know what happened. Use `structuredContent` (from the Go SDK's typed `Out`) plus a short text summary.
 9. **Limits.** At most N questions per `add_questions` call, and paging on `find_questions`. One runaway call shouldn't add 5,000 questions or fill the context.
 
 ### 3.3 Resources
@@ -230,8 +230,8 @@ All 9 JSON files in `data/` and all 500 questions in the database already pass t
 **Learn:** the handshake, `tools/list`, `tools/call`, and how the Go SDK builds the input schema from a struct.
 - Add `github.com/modelcontextprotocol/go-sdk@v1.8.0`.
 - `mcpserver.New()` registers `list_library` with `mcp.AddTool(server, &mcp.Tool{...}, handler)`.
-- `quiz-app mcp` subcommand → `server.Run(ctx, &mcp.StdioTransport{})`.
-- Open it in the **MCP Inspector** (`npx @modelcontextprotocol/inspector ./quiz-app mcp`). Look at the raw JSON-RPC messages, the generated schema and the result.
+- `notable-llm mcp` subcommand → `server.Run(ctx, &mcp.StdioTransport{})`.
+- Open it in the **MCP Inspector** (`npx @modelcontextprotocol/inspector ./notable-llm mcp`). Look at the raw JSON-RPC messages, the generated schema and the result.
 - **Exercise:** change a field's `jsonschema` description and watch the schema change in the Inspector.
 - **Check:** you can call `list_library` from the Inspector and see your notebooks.
 
@@ -243,7 +243,7 @@ All 9 JSON files in `data/` and all 500 questions in the database already pass t
 | What the model reads | A text outline in `content`, typed JSON in `structuredContent` | Hosts show the model `content`; an outline is far more compact than JSON and has ids inline | The SDK default (JSON copied into `content`) |
 | Structured shape | Flat lists (notebooks, groups, sources) with parent ids | The SDK can't generate a schema for recursive types (it panicked at startup); flat rows are easy to filter | Hand-written recursive schema with `$ref`; no output schema |
 | Server instructions | Short orientation (what the things are, call `list_library` first, the app runs quizzes) | Cheap and in context every turn, so keep it short; detailed rules go in a resource/prompt | None; a detailed guide |
-| Entry point | `quiz-app mcp` subcommand on stdio | One binary and one wiring (`newServices`) for REST and MCP | A separate `cmd/` binary |
+| Entry point | `notable-llm mcp` subcommand on stdio | One binary and one wiring (`newServices`) for REST and MCP | A separate `cmd/` binary |
 
 Observed on the first run: topic names have drifted (`IAM`, `IAM Roles`, `IAM Policies`; `Kubernetes`, `Google Kubernetes Engine`, `GKE Clusters`). New questions should reuse existing topic names: say so in `add_questions` and the question-format guide.
 
@@ -251,7 +251,7 @@ Observed on the first run: topic names have drifted (`IAM`, `IAM Roles`, `IAM Po
 **Learn:** write tools: validation errors the model can fix, idempotency, dry runs.
 - Implement `create_notebook`, `create_source` (with the group path), `add_questions` and `find_questions`.
 - Test with `mcp.NewInMemoryTransports()`: connect a real `mcp.Client` to your server in-process and call tools as a host would. Cover these cases: a bad item returns `isError` with that item's index; the same `add_questions` call twice gives `skipped_duplicates`; `dry_run` stores nothing; an unknown notebook name returns the list of near matches.
-- Connect a real host: `claude mcp add quiz -- /path/to/quiz-app mcp` (with `DB_PATH` set).
+- Connect a real host: `claude mcp add notable-llm -- /path/to/notable-llm mcp` (with `DB_PATH` set).
 - **Exercise:** ask Claude Code to create a notebook and write 10 questions from a page of notes. Read the tool calls it makes. Did it check first? Did it fix its own errors?
 - **Check:** the new notebook and source show up in the app on your phone, and a quick quiz built from them plays correctly.
 
@@ -261,21 +261,21 @@ Observed on the first run: topic names have drifted (`IAM`, `IAM Roles`, `IAM Po
 
 | Decision | Choice | Why | Rejected |
 |---|---|---|---|
-| Where `/mcp` lives | Same port as the app, path `/mcp` | One port and one container; Claude Code on the Pi uses `http://127.0.0.1:5173/mcp`, other devices `https://quizz.dev.m4.casa/mcp` | A second port bound to 127.0.0.1 only; a second port behind Caddy with a token |
-| Who can reach it | Whoever reaches `quizz.dev.m4.casa`: the LAN (`192.168.1.0/24`, IPv6 LAN) and the tailnet, per `ufw`. Accepted as fine. Not reachable from the internet | Your network, your devices | Restricting before write tools exist (Phase 5 remains the place to add a token if that changes) |
+| Where `/mcp` lives | Same port as the app, path `/mcp` | One port and one container; Claude Code on the Pi uses `http://127.0.0.1:5173/mcp`, other devices `https://notable-llm.dev.m4.casa/mcp` | A second port bound to 127.0.0.1 only; a second port behind Caddy with a token |
+| Who can reach it | Whoever reaches `notable-llm.dev.m4.casa`: the LAN (`192.168.1.0/24`, IPv6 LAN) and the tailnet, per `ufw`. Accepted as fine. Not reachable from the internet | Your network, your devices | Restricting before write tools exist (Phase 5 remains the place to add a token if that changes) |
 | Sessions | Stateless (`StreamableHTTPOptions.Stateless`) | Survives container restarts; state lives in SQLite | Stateful sessions (needed only for elicitation, Phase 6) |
 | CORS | `/mcp` is mounted outside the chi router, so the app's allow-all CORS doesn't apply; the SDK's cross-origin protection does | Web pages in your browser must not be able to call or read `/mcp` | Mounting `/mcp` inside the router |
 | Localhost protection | Left on; it never triggers in Docker | The SDK checks the server-side address, which inside the container is never localhost (Docker's port mapping and Caddy both arrive on the container IP) | Disabling it |
 
-The stdio subcommand (`quiz-app mcp`) stays for the Inspector and for `docker exec -i quiz-app-quiz-1 ./quiz-app mcp`.
+The stdio subcommand (`notable-llm mcp`) stays for the Inspector and for `docker exec -i notable-llm-app-1 ./notable-llm mcp`.
 
 Original plan for this phase:
 
 **Learn:** HTTP transport, sessions vs stateless mode, DNS-rebinding protection.
 - `mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return srv }, &mcp.StreamableHTTPOptions{...})`, mounted at `/mcp` in `main.go`.
 - Decide **stateful or stateless**. Stateless (`Stateless: true`, each request is independent) is simpler and survives restarts. Stateful is needed only for server→client requests such as elicitation. Recommendation: **stateless now.** Everything worth keeping is already in SQLite. Revisit in Phase 6.
-- The SDK has built-in localhost/DNS-rebinding protection (`DisableLocalhostProtection`). Behind Caddy, with Host `quizz.dev.m4.casa`, check whether it blocks requests. Learn what it protects against before you disable anything.
-- Same `mcpserver.New()` as Phase 2. Only the transport changes (Lesson 3). The quiz-app can't see files on your laptop, which is why `add_questions` takes inline JSON instead of a path.
+- The SDK has built-in localhost/DNS-rebinding protection (`DisableLocalhostProtection`). Behind Caddy, with Host `notable-llm.dev.m4.casa`, check whether it blocks requests. Learn what it protects against before you disable anything.
+- Same `mcpserver.New()` as Phase 2. Only the transport changes (Lesson 3). notable-llm can't see files on your laptop, which is why `add_questions` takes inline JSON instead of a path.
 - **Check:** `claude mcp add --transport http quiz http://127.0.0.1:5173/mcp` works, and the Inspector works over HTTP.
 
 ### Phase 5: Security

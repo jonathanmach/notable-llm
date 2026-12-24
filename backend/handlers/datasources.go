@@ -2,7 +2,7 @@ package handlers
 
 import (
 	"net/http"
-	"quiz-app/backend/services"
+	"notable-llm/backend/services"
 	"strconv"
 	"strings"
 )

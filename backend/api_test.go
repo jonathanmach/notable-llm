@@ -14,7 +14,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"quiz-app/backend/db"
+	"notable-llm/backend/db"
 	"strings"
 	"testing"
 

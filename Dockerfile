@@ -19,33 +19,33 @@ COPY backend/ ./
 COPY --from=frontend-build /app/frontend/dist ./static
 RUN --mount=type=cache,target=/root/.cache/go-build \
     --mount=type=cache,target=/go/pkg/mod \
-    CGO_ENABLED=1 GOOS=linux go build -o quiz-app .
+    CGO_ENABLED=1 GOOS=linux go build -o notable-llm .
 
 # Stage 4: dev backend runtime without bundled frontend assets
 FROM backend-base AS backend-dev-build
 COPY backend/ ./
 RUN --mount=type=cache,target=/root/.cache/go-build \
     --mount=type=cache,target=/go/pkg/mod \
-    CGO_ENABLED=1 GOOS=linux go build -o quiz-app .
+    CGO_ENABLED=1 GOOS=linux go build -o notable-llm .
 
 FROM alpine:3.19 AS backend-dev-runtime
 RUN apk add --no-cache ca-certificates
 WORKDIR /app
-COPY --from=backend-dev-build /app/backend/quiz-app .
+COPY --from=backend-dev-build /app/backend/notable-llm .
 VOLUME /data
 ENV DB_PATH=/data/quiz.db
 ENV PORT=8090
 EXPOSE 8090
-CMD ["./quiz-app"]
+CMD ["./notable-llm"]
 
 # Stage 5: runtime
 FROM alpine:3.19
 RUN apk add --no-cache ca-certificates
 WORKDIR /app
-COPY --from=backend-build /app/backend/quiz-app .
+COPY --from=backend-build /app/backend/notable-llm .
 COPY --from=backend-build /app/backend/static ./static
 VOLUME /data
 ENV DB_PATH=/data/quiz.db
 ENV PORT=8090
 EXPOSE 8090
-CMD ["./quiz-app"]
+CMD ["./notable-llm"]

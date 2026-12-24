@@ -2,8 +2,8 @@ package services
 
 import (
 	"context"
-	"quiz-app/backend/models"
-	"quiz-app/backend/store"
+	"notable-llm/backend/models"
+	"notable-llm/backend/store"
 )
 
 // Questions searches the question bank across sources.

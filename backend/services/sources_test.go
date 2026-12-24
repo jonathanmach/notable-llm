@@ -5,9 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
-	"quiz-app/backend/db"
-	"quiz-app/backend/models"
-	"quiz-app/backend/store"
+	"notable-llm/backend/db"
+	"notable-llm/backend/models"
+	"notable-llm/backend/store"
 	"testing"
 )
 
