@@ -57,8 +57,9 @@ type LibrarySource struct {
 }
 
 type TopicUsage struct {
-	Topic     string `json:"topic"`
-	Questions int    `json:"questions"`
+	Topic       string `json:"topic"`
+	ParentTopic string `json:"parent_topic,omitempty" jsonschema:"the topic this one sits under, if any"`
+	Questions   int    `json:"questions"`
 }
 
 // View returns the whole library, or with notebookRef (a notebook's name or
@@ -96,7 +97,7 @@ func (l *Library) View(ctx context.Context, notebookRef string) (*LibraryView, e
 
 	topics := map[uint][]TopicUsage{}
 	for _, t := range counts {
-		topics[t.SourceID] = append(topics[t.SourceID], TopicUsage{Topic: t.Topic, Questions: t.Count})
+		topics[t.SourceID] = append(topics[t.SourceID], TopicUsage{Topic: t.Topic, ParentTopic: t.ParentTopic, Questions: t.Count})
 	}
 
 	v := &LibraryView{Notebooks: []LibraryNotebook{}, Groups: []LibraryGroup{}, Sources: []LibrarySource{}}

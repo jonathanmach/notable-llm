@@ -9,6 +9,7 @@ import (
 	"notable-llm/backend/models"
 	"notable-llm/backend/opt"
 	"notable-llm/backend/store"
+	"strings"
 	"time"
 )
 
@@ -37,6 +38,7 @@ type QuestionInput struct {
 	Correct     int      `json:"correct"`
 	Explanation string   `json:"explanation"`
 	Topic       string   `json:"topic"`
+	ParentTopic string   `json:"parent_topic"` // topic to put Topic under; optional
 	Flagged     bool     `json:"flagged"`
 }
 
@@ -181,7 +183,11 @@ func addQuestions(ctx context.Context, tx *store.Store, ds *models.DataSource, i
 	}
 
 	for _, it := range toAdd {
-		q := newQuestion(ds.ID, it)
+		topic, err := findTopic(ctx, tx, it)
+		if err != nil {
+			return nil, fmt.Errorf("find topic: %w", err)
+		}
+		q := newQuestion(ds.ID, topic.ID, it)
 		if err := tx.Questions.Create(ctx, q); err != nil {
 			return nil, fmt.Errorf("create question: %w", err)
 		}
@@ -197,13 +203,28 @@ func addQuestions(ctx context.Context, tx *store.Store, ds *models.DataSource, i
 	return res, nil
 }
 
+// findTopic returns the topic a validated input belongs to. The topic, and the
+// one it sits under, are created the first time a question uses them. The one
+// above is always looked up at the top level, which keeps topics two levels
+// deep.
+func findTopic(ctx context.Context, tx *store.Store, it QuestionInput) (*models.Topic, error) {
+	var parent *models.Topic
+	if name := strings.TrimSpace(it.ParentTopic); name != "" {
+		var err error
+		if parent, err = tx.Topics.FindOrCreate(ctx, nil, name); err != nil {
+			return nil, err
+		}
+	}
+	return tx.Topics.FindOrCreate(ctx, parent, strings.TrimSpace(it.Topic))
+}
+
 // newQuestion turns a validated input into a question with labelled choices.
-func newQuestion(sourceID uint, it QuestionInput) *models.Question {
+func newQuestion(sourceID, topicID uint, it QuestionInput) *models.Question {
 	q := &models.Question{
 		DataSourceID: sourceID,
 		Content:      it.Question,
 		Explanation:  it.Explanation,
-		Topic:        it.Topic,
+		TopicID:      &topicID,
 		Type:         "mcq",
 		Flagged:      it.Flagged,
 	}

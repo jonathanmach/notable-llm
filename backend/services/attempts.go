@@ -53,16 +53,15 @@ func (a *Attempts) Detail(ctx context.Context, id uint) (*AttemptDetail, error) 
 // questions are used as given; otherwise Count questions (default 10) are
 // picked from the notebook, unanswered ones first, matching the filters.
 type QuickAttemptInput struct {
-	Mode             string   `json:"mode"`
-	QuestionIDs      []uint   `json:"question_ids"`
-	Count            int      `json:"count"`
-	SourceIDs        []uint   `json:"datasources"`
-	GroupIDs         []uint   `json:"datasource_folders"`
-	Topic            string   `json:"topic"`
-	Topics           []string `json:"topics"`
-	WrongOnly        bool     `json:"wrong_only"`
-	FlaggedOnly      bool     `json:"flagged_only"`
-	FilterCombinator string   `json:"filter_combinator"`
+	Mode             string `json:"mode"`
+	QuestionIDs      []uint `json:"question_ids"`
+	Count            int    `json:"count"`
+	SourceIDs        []uint `json:"datasources"`
+	GroupIDs         []uint `json:"datasource_folders"`
+	TopicIDs         []uint `json:"topics"` // exactly these, not the topics under them
+	WrongOnly        bool   `json:"wrong_only"`
+	FlaggedOnly      bool   `json:"flagged_only"`
+	FilterCombinator string `json:"filter_combinator"`
 }
 
 func (a *Attempts) StartQuick(ctx context.Context, notebookID uint, in QuickAttemptInput) (*models.Attempt, error) {
@@ -71,10 +70,6 @@ func (a *Attempts) StartQuick(ctx context.Context, notebookID uint, in QuickAtte
 		inGroups, err := a.store.Groups.SourceIDsUnder(ctx, in.GroupIDs)
 		if err != nil {
 			return nil, err
-		}
-		topics := in.Topics
-		if in.Topic != "" {
-			topics = append(topics, in.Topic)
 		}
 		count := in.Count
 		if count == 0 {
@@ -87,7 +82,7 @@ func (a *Attempts) StartQuick(ctx context.Context, notebookID uint, in QuickAtte
 		ids, err = a.store.Questions.Pick(ctx, store.PickFilter{
 			FolderID:    notebookID,
 			SourceIDs:   append(in.SourceIDs, inGroups...),
-			Topics:      topics,
+			TopicIDs:    in.TopicIDs,
 			WrongOnly:   in.WrongOnly,
 			FlaggedOnly: in.FlaggedOnly,
 			Combinator:  combinator,

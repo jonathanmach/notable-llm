@@ -29,10 +29,13 @@ type HistoryItem struct {
 }
 
 type WeakTopic struct {
-	Topic    string  `json:"topic"`
-	Wrong    int     `json:"wrong"`
-	Total    int     `json:"total"`
-	WrongPct float64 `json:"wrong_pct"`
+	TopicID      uint    `json:"topic_id"`
+	Topic        string  `json:"topic"`
+	ParentTopic  string  `json:"parent_topic"` // empty at the top level
+	HasSubtopics bool    `json:"has_subtopics"`
+	Wrong        int     `json:"wrong"`
+	Total        int     `json:"total"`
+	WrongPct     float64 `json:"wrong_pct"`
 }
 
 type NotebookAnalytics struct {
@@ -75,7 +78,10 @@ func (a *Analytics) ForNotebook(ctx context.Context, notebookID uint) (*Notebook
 		return nil, err
 	}
 	for _, t := range tallies {
-		out.WeakTopics = append(out.WeakTopics, WeakTopic{Topic: t.Topic, Wrong: t.Wrong, Total: t.Total, WrongPct: percent(t.Wrong, t.Total)})
+		out.WeakTopics = append(out.WeakTopics, WeakTopic{
+			TopicID: t.TopicID, Topic: t.Topic, ParentTopic: t.ParentTopic, HasSubtopics: t.HasSubtopics,
+			Wrong: t.Wrong, Total: t.Total, WrongPct: percent(t.Wrong, t.Total),
+		})
 	}
 
 	due, err := a.store.Stats.DueForReview(ctx, attemptIDs, time.Now().AddDate(0, 0, -reviewDays))

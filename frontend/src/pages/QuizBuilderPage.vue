@@ -11,7 +11,7 @@ import HandCircle from '../components/HandCircle.vue'
 import { buildSourceTree, groupLeafIds, type SourceGroup } from '../lib/tree'
 import { plural } from '../lib/format'
 import { saveLastQuiz } from '../lib/lastQuiz'
-import { topicStats, isWeak } from '../lib/topics'
+import { buildTopicTree, topicStats, isWeak, type TopicNode } from '../lib/topics'
 
 const route = useRoute()
 const router = useRouter()
@@ -92,39 +92,69 @@ function groupMeta(g: SourceGroup) {
 // undefined = whole notebook, no source filter
 const datasourcesForApi = computed(() => (off.value.size ? includedIds.value : undefined))
 
-// ── Topics ─────────────────────────────────────
+// ── Topics: none picked means every topic is in ─────────────
 const includedKey = computed(() => includedIds.value.join(','))
 const { data: topicList } = useQuery({
   queryKey: ['topics', includedKey],
   queryFn: () => api.getTopics(includedIds.value),
   enabled: computed(() => includedIds.value.length > 0),
 })
-const stats = computed(() => new Map(topicStats(analytics.value?.weak_topics).map(t => [t.topic, t])))
-const picked = ref<string[]>([])
+const topicTree = computed(() => buildTopicTree(topicList.value ?? [], analytics.value?.weak_topics))
+const topicIds = computed(() => topicTree.value.flatMap(n => n.ids))
+const picked = ref(new Set<number>())
+const pickedValid = computed(() => topicIds.value.filter(id => picked.value.has(id)))
+const expanded = ref(new Set<number>())
 const topicQuery = ref('')
-const available = computed(() => new Set(topicList.value ?? []))
-const pickedValid = computed(() => picked.value.filter(t => available.value.has(t)))
 const WEAK = 50
 
-const topicRows = computed(() => {
-  const needle = topicQuery.value.trim().toLowerCase()
-  return (topicList.value ?? [])
-    .filter(t => !needle || t.toLowerCase().includes(needle))
-    .map(t => ({ name: t, stat: stats.value.get(t) }))
-    .sort((a, b) => {
-      if (a.stat && b.stat) return a.stat.score - b.stat.score || b.stat.answered - a.stat.answered
-      if (a.stat) return -1
-      if (b.stat) return 1
-      return a.name.localeCompare(b.name)
-    })
-})
-const weakTopics = computed(() => (topicList.value ?? []).filter(t => {
-  const s = stats.value.get(t)
-  return !!s && isWeak(s, WEAK)
-}))
-function toggleTopic(t: string) {
-  picked.value = picked.value.includes(t) ? picked.value.filter(x => x !== t) : [...picked.value, t]
+function topicState(n: TopicNode): 'on' | 'off' | 'partial' {
+  const on = n.ids.filter(id => picked.value.has(id)).length
+  if (on === 0) return 'off'
+  return on === n.ids.length ? 'on' : 'partial'
 }
+function toggleTopic(n: TopicNode) {
+  if (topicState(n) === 'on') unpick(n.ids)
+  else picked.value = new Set([...picked.value, ...n.ids])
+}
+function unpick(ids: number[]) {
+  picked.value = new Set([...picked.value].filter(id => !ids.includes(id)))
+}
+function toggleExpanded(id: number) {
+  const next = new Set(expanded.value)
+  if (next.has(id)) next.delete(id)
+  else next.add(id)
+  expanded.value = next
+}
+function topicMeta(n: TopicNode) {
+  const on = n.ids.filter(id => picked.value.has(id)).length
+  if (!on || !n.children.length) return plural(n.count, 'question')
+  return on === n.ids.length ? `All ${n.ids.length} selected` : `${on} of ${n.ids.length} selected`
+}
+
+// Searching opens every topic that has a match under it.
+const topicRows = computed<TopicNode[]>(() => {
+  const needle = topicQuery.value.trim().toLowerCase()
+  const matches = (n: TopicNode) => n.name.toLowerCase().includes(needle)
+  const matchesInside = (n: TopicNode): boolean => n.children.some(c => matches(c) || matchesInside(c))
+  const walk = (nodes: TopicNode[], parentMatches: boolean): TopicNode[] => nodes.flatMap(n => {
+    const match = parentMatches || matches(n)
+    if (!match && !matchesInside(n)) return []
+    return needle || expanded.value.has(n.id) ? [n, ...walk(n.children, match)] : [n]
+  })
+  return walk(topicTree.value, false)
+})
+
+// What's picked, with a topic whose whole branch is in shown once.
+const chips = computed(() => {
+  const walk = (nodes: TopicNode[]): Array<{ label: string; ids: number[] }> => nodes.flatMap(n => {
+    if (topicState(n) === 'on') return [{ label: n.label, ids: n.ids }]
+    return walk(n.children)
+  })
+  return walk(topicTree.value)
+})
+const weakIds = computed(() =>
+  topicStats(analytics.value?.weak_topics).filter(s => isWeak(s, WEAK) && topicIds.value.includes(s.id)).map(s => s.id),
+)
 
 // ── Questions & filters ────────────────────────
 const COUNTS: Array<{ label: string; value: number }> = [10, 20, 30, 40, 50].map(n => ({ label: String(n), value: n }))
@@ -138,9 +168,9 @@ const combinatorForApi = computed(() => (wrongOnly.value && flaggedOnly.value ? 
 // ── Summary & submit ───────────────────────────
 const sourceCount = computed(() => includedIds.value.length)
 const topicPart = computed(() =>
-  pickedValid.value.length === 0 ? 'across all topics'
-    : pickedValid.value.length === 1 ? `on ${pickedValid.value[0]}`
-    : `across ${pickedValid.value.length} topics`,
+  chips.value.length === 0 ? 'across all topics'
+    : chips.value.length === 1 ? `on ${chips.value[0].label}`
+    : `across ${chips.value.length} topics`,
 )
 const summary = computed(() => {
   const m = mode.value
@@ -274,18 +304,18 @@ function submit() {
     <section class="card px-4 pb-3 flex flex-col gap-3">
       <div class="card-head">
         <h2 class="m-0 text-lg font-extrabold">Topics</h2>
-        <button v-if="pickedValid.length" type="button" class="btn-text -mr-2" @click="picked = []">Use all topics</button>
+        <button v-if="pickedValid.length" type="button" class="btn-text -mr-2" @click="picked = new Set()">Use all topics</button>
       </div>
       <p v-if="!pickedValid.length" class="m-0 text-[15px] muted leading-snug">
         {{ topicList?.length ? 'Every topic is in. Pick some below to narrow it down.' : 'These sources have no topics.' }}
       </p>
       <div v-else class="flex flex-wrap gap-1.5">
         <button
-          v-for="t in pickedValid" :key="t" type="button"
+          v-for="c in chips" :key="c.ids.join()" type="button"
           class="h-9 pl-3 pr-2 rounded-full border-0 bg-accent text-on-accent text-sm font-semibold inline-flex items-center gap-1.5"
-          :aria-label="`Remove ${t}`" @click="toggleTopic(t)"
+          :aria-label="`Remove ${c.label}`" @click="unpick(c.ids)"
         >
-          {{ t }} <X :size="14" :stroke-width="2.6" />
+          {{ c.label }} <X :size="14" :stroke-width="2.6" />
         </button>
       </div>
       <template v-if="topicList?.length">
@@ -293,30 +323,44 @@ function submit() {
           <Search :size="18" class="muted shrink-0" />
           <span class="sr-only">Search topics</span>
           <input
-            v-model="topicQuery" type="search" :placeholder="`Search ${topicList.length} topics`"
+            v-model="topicQuery" type="search" :placeholder="`Search ${topicIds.length} topics`"
             class="flex-1 min-w-0 border-0 bg-transparent text-base text-ink outline-none"
           />
         </label>
-        <div v-if="weakTopics.length" class="flex justify-between items-center gap-3">
+        <div v-if="weakIds.length" class="flex justify-between items-center gap-3">
           <span class="text-sm muted">Weakest first</span>
           <button
             type="button"
             class="h-10 px-3 rounded-lg border-[1.5px] border-hl-edge bg-hl-soft text-ink text-sm font-bold"
-            @click="picked = [...weakTopics]"
+            @click="picked = new Set(weakIds)"
           >Pick all under {{ WEAK }}%</button>
         </div>
         <div class="max-h-[300px] overflow-y-auto -mx-4 px-4 border-t border-hair">
-          <button
-            v-for="t in topicRows" :key="t.name" type="button"
-            class="w-full flex items-center gap-3 min-h-12 p-0 border-0 border-b border-solid border-hair bg-transparent text-left"
-            :aria-pressed="picked.includes(t.name)" @click="toggleTopic(t.name)"
+          <div
+            v-for="n in topicRows" :key="`${n.id}-${n.depth}`"
+            class="flex items-center gap-1 border-b border-hair"
+            :style="{ paddingLeft: n.depth * 30 + 'px' }"
           >
-            <CheckMark :state="picked.includes(t.name) ? 'on' : 'off'" />
-            <span class="flex-1 min-w-0 text-[15px] font-semibold">
-              <span :class="{ 'hl-mark !bg-hl-soft': t.stat && isWeak(t.stat, WEAK) }">{{ t.name }}</span>
-            </span>
-            <span class="text-sm muted tabular-nums">{{ t.stat ? `${t.stat.accuracy}% of ${t.stat.answered}` : 'new' }}</span>
-          </button>
+            <button type="button" class="src-row" :aria-pressed="topicState(n) === 'on'" @click="toggleTopic(n)">
+              <CheckMark :state="topicState(n)" />
+              <FolderIcon v-if="n.children.length" :size="20" fill="#FFE75A" stroke="#1F2328" :stroke-width="1.6" class="shrink-0" />
+              <span class="flex-1 min-w-0 flex flex-col gap-px">
+                <span class="text-[15px] leading-snug" :class="n.children.length ? 'font-bold' : 'font-semibold'">
+                  <span :class="{ 'hl-mark !bg-hl-soft': !n.children.length && n.stat && isWeak(n.stat, WEAK) }">{{ n.name }}</span>
+                </span>
+                <span class="text-[13px] muted">{{ topicMeta(n) }}</span>
+              </span>
+              <span class="text-sm muted tabular-nums">{{ n.stat ? `${n.stat.accuracy}% of ${n.stat.answered}` : 'new' }}</span>
+            </button>
+            <button
+              v-if="n.children.length && !topicQuery.trim()" type="button" class="icon-btn-bare"
+              :aria-label="(expanded.has(n.id) ? 'Collapse ' : 'Expand ') + n.name"
+              :aria-expanded="expanded.has(n.id)"
+              @click="toggleExpanded(n.id)"
+            >
+              <ChevronRight :size="18" :stroke-width="2.2" class="transition-transform" :class="{ 'rotate-90': expanded.has(n.id) }" />
+            </button>
+          </div>
           <p v-if="!topicRows.length" class="m-0 py-4 text-[15px] muted">No topics match that search.</p>
         </div>
       </template>

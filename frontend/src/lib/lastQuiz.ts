@@ -8,7 +8,9 @@ const key = (fid: number) => `quiz_last_setup_${fid}`
 export function loadLastQuiz(fid: number): LastQuiz | null {
   try {
     const raw = localStorage.getItem(key(fid))
-    return raw ? (JSON.parse(raw) as LastQuiz) : null
+    const last = raw ? (JSON.parse(raw) as LastQuiz) : null
+    // Setups saved when topics were plain names can't be started any more.
+    return last?.body.topics?.some(t => typeof t !== 'number') ? null : last
   } catch {
     return null
   }

@@ -54,6 +54,7 @@ func ValidateQuestions(items []QuestionInput) []Problem {
 		}
 		required(add, "explanation", q.Explanation, maxExplanationLen)
 		required(add, "topic", q.Topic, maxTopicLen)
+		tooLong(add, "parent_topic", q.ParentTopic, maxTopicLen)
 
 		n := len(q.Options)
 		if n < minOptions || n > maxOptions {

@@ -6,7 +6,7 @@ import "time"
 // test uses it to check the migrations create what the models expect.
 func All() []any {
 	return []any{
-		&Folder{}, &DataSourceFolder{}, &DataSource{}, &Question{}, &Choice{},
+		&Folder{}, &DataSourceFolder{}, &DataSource{}, &Topic{}, &Question{}, &Choice{},
 		&Attempt{}, &AttemptQ{}, &Response{}, &FlaggedQuestion{},
 	}
 }
@@ -32,6 +32,19 @@ type DataSourceFolder struct {
 	CreatedAt   time.Time `json:"created_at"`
 }
 
+// Topic is a subject questions are about, such as "Caching". It can sit under
+// another topic, such as "System Design", and is shared by every notebook. A
+// name is unique under its parent. Topics go two levels deep, no further.
+type Topic struct {
+	ID       uint   `gorm:"primaryKey" json:"id"`
+	ParentID *uint  `gorm:"index" json:"parent_id"`
+	Name     string `json:"name"`
+	Parent   *Topic `gorm:"foreignKey:ParentID" json:"parent,omitempty"`
+	// HasSubtopics is whether any question is about a topic under this one.
+	// Not a column: the queries that return topics work it out.
+	HasSubtopics bool `gorm:"->;-:migration" json:"has_subtopics"`
+}
+
 type Question struct {
 	ID           uint `gorm:"primaryKey" json:"id"`
 	DataSourceID uint `gorm:"uniqueIndex:idx_questions_source_external,priority:1" json:"data_source_id"`
@@ -40,7 +53,8 @@ type Question struct {
 	ExternalID  *string  `gorm:"uniqueIndex:idx_questions_source_external,priority:2" json:"external_id"`
 	Content     string   `json:"content"`
 	Explanation string   `json:"explanation"`
-	Topic       string   `json:"topic"`
+	TopicID     *uint    `gorm:"index" json:"topic_id"`
+	Topic       *Topic   `gorm:"foreignKey:TopicID" json:"topic"`
 	Type        string   `json:"type"`
 	Flagged     bool     `json:"flagged"`
 	Choices     []Choice `gorm:"foreignKey:QuestionID" json:"choices,omitempty"`

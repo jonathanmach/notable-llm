@@ -78,10 +78,12 @@ func (a *API) ListQuestions(w http.ResponseWriter, r *http.Request) {
 		FlaggedOnly: q.Get("flagged_only") == "true",
 		Combinator:  strings.ToLower(q.Get("filter_combinator")),
 	}
-	// topic may repeat (?topic=A&topic=B) to match any of several topics.
+	// topic is an id and may repeat (?topic=1&topic=2) to match any of several
+	// topics. One that isn't a number becomes 0, which matches nothing.
 	for _, t := range q["topic"] {
 		if t != "" {
-			in.Topics = append(in.Topics, t)
+			id, _ := strconv.ParseUint(t, 10, 0)
+			in.TopicIDs = append(in.TopicIDs, uint(id))
 		}
 	}
 	if f := q.Get("folder"); f != "" {

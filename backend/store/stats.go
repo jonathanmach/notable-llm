@@ -12,23 +12,31 @@ type StatsStore struct{ db *gorm.DB }
 
 // TopicTally counts answers per topic.
 type TopicTally struct {
-	Topic string
-	Wrong int
-	Total int
+	TopicID      uint
+	Topic        string
+	ParentTopic  string // empty at the top level
+	HasSubtopics bool   // see models.Topic
+	Wrong        int
+	Total        int
 }
 
-// TopicTallies counts wrong and total answers per non-empty topic across the
-// given attempts, most wrong first.
+// TopicTallies counts wrong and total answers per topic across the given
+// attempts, most wrong first.
 func (s *StatsStore) TopicTallies(ctx context.Context, attemptIDs []uint) ([]TopicTally, error) {
 	var rows []TopicTally
 	err := s.db.WithContext(ctx).Raw(`
-		SELECT q.topic,
+		SELECT t.id AS topic_id,
+			   t.name AS topic,
+			   IFNULL(p.name, '') AS parent_topic,
+			   `+hasSubtopics("t")+`,
 			   SUM(CASE WHEN r.is_correct = 0 THEN 1 ELSE 0 END) as wrong,
 			   COUNT(*) as total
 		FROM responses r
 		JOIN questions q ON q.id = r.question_id
-		WHERE r.attempt_id IN ? AND q.topic != ''
-		GROUP BY q.topic
+		JOIN topics t ON t.id = q.topic_id
+		LEFT JOIN topics p ON p.id = t.parent_id
+		WHERE r.attempt_id IN ?
+		GROUP BY t.id
 		ORDER BY wrong DESC
 	`, attemptIDs).Scan(&rows).Error
 	return rows, err
@@ -46,9 +54,10 @@ type DueQuestion struct {
 func (s *StatsStore) DueForReview(ctx context.Context, attemptIDs []uint, cutoff time.Time) ([]DueQuestion, error) {
 	out := []DueQuestion{}
 	err := s.db.WithContext(ctx).Raw(`
-		SELECT DISTINCT q.id, q.content, q.topic
+		SELECT DISTINCT q.id, q.content, IFNULL(t.name, '') AS topic
 		FROM responses r
 		JOIN questions q ON q.id = r.question_id
+		LEFT JOIN topics t ON t.id = q.topic_id
 		WHERE r.attempt_id IN ?
 		  AND r.is_correct = 0
 		  AND (SELECT COUNT(*) FROM responses r2

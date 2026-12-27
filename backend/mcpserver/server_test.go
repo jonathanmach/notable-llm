@@ -3,6 +3,7 @@ package mcpserver
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"path/filepath"
 	"notable-llm/backend/db"
 	"notable-llm/backend/models"
@@ -45,7 +46,8 @@ func connect(t *testing.T) (*mcp.ClientSession, *store.Store) {
 	return session, st
 }
 
-// seed creates: GCP (with group "Practice" holding "Exam 1", and source
+// seed creates: GCP (with group "Practice" holding "Exam 1", with topics
+// "IAM" and, under "Containers", "GKE"; and source
 // "Notes" directly in the notebook), its nested notebook "GCP Extra", and an
 // empty notebook "English".
 func seed(t *testing.T, st *store.Store) {
@@ -66,8 +68,14 @@ func seed(t *testing.T, st *store.Store) {
 	exam := &models.DataSource{FolderID: gcp.ID, DataSourceFolderID: &g.ID, Name: "Exam 1", QuestionCount: 3}
 	must(st.Sources.Create(ctx, exam))
 	must(st.Sources.Create(ctx, &models.DataSource{FolderID: gcp.ID, Name: "Notes"}))
-	for _, topic := range []string{"IAM", "IAM", "GKE"} {
-		must(st.Questions.Create(ctx, &models.Question{DataSourceID: exam.ID, Content: topic + "?", Topic: topic, Type: "mcq"}))
+	iam, err := st.Topics.FindOrCreate(ctx, nil, "IAM")
+	must(err)
+	containers, err := st.Topics.FindOrCreate(ctx, nil, "Containers")
+	must(err)
+	gke, err := st.Topics.FindOrCreate(ctx, containers, "GKE")
+	must(err)
+	for i, topic := range []*models.Topic{iam, iam, gke} {
+		must(st.Questions.Create(ctx, &models.Question{DataSourceID: exam.ID, Content: fmt.Sprintf("Q%d?", i), TopicID: &topic.ID, Type: "mcq"}))
 	}
 }
 
@@ -116,7 +124,7 @@ English (notebook 3): empty
 GCP (notebook 1)
   Practice (group 1)
     Exam 1 (source 1): 3 questions
-      topics: IAM, GKE
+      topics: IAM, Containers > GKE
   Notes (source 2): 0 questions
 
   GCP Extra (notebook 2): empty
@@ -136,7 +144,8 @@ GCP (notebook 1)
 	}
 	exam := v.Sources[0]
 	if exam.Name != "Exam 1" || exam.GroupID == nil || *exam.GroupID != 1 ||
-		len(exam.Topics) != 2 || exam.Topics[0] != (services.TopicUsage{Topic: "IAM", Questions: 2}) {
+		len(exam.Topics) != 2 || exam.Topics[0] != (services.TopicUsage{Topic: "IAM", Questions: 2}) ||
+		exam.Topics[1] != (services.TopicUsage{Topic: "GKE", ParentTopic: "Containers", Questions: 1}) {
 		t.Errorf("source: %+v", exam)
 	}
 }

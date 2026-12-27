@@ -234,7 +234,7 @@ const sourceBar = (groupId: number | null) => (groupId == null ? 'var(--rule)' :
 
       <button
         v-if="weakTopics.length" type="button" class="quick-row" :disabled="launchMut.isPending.value"
-        @click="launch({ mode: 'practice', topics: weakTopics.map(t => t.topic), count: 10 })"
+        @click="launch({ mode: 'practice', topics: weakTopics.map(t => t.id), count: 10 })"
       >
         <span class="quick-icon text-[#1F2328]" style="background: #FFE75A"><PenLine :size="18" /></span>
         <span class="flex-1 flex flex-col gap-px min-w-0">
@@ -272,7 +272,7 @@ const sourceBar = (groupId: number | null) => (groupId == null ? 'var(--rule)' :
         <span class="text-sm muted">Accuracy so far. The highlight grows as you improve.</span>
       </div>
       <div class="card px-4 py-1.5">
-        <div v-for="t in topics.slice(0, 6)" :key="t.topic" class="row-divider flex justify-between items-center gap-3 min-h-[46px] py-1">
+        <div v-for="t in topics.slice(0, 6)" :key="t.id" class="row-divider flex justify-between items-center gap-3 min-h-[46px] py-1">
           <span class="relative text-base font-semibold">
             <span
               class="absolute -left-1 bottom-px h-[11px] rounded-[3px] bg-hl"

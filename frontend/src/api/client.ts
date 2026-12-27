@@ -57,7 +57,7 @@ export const api = {
     const qs = new URLSearchParams()
     if (p.datasources && p.datasources.length) qs.set('datasource', p.datasources.join(','))
     if (p.datasourceFolders && p.datasourceFolders.length) qs.set('datasource_folder', p.datasourceFolders.join(','))
-    for (const t of p.topics ?? []) qs.append('topic', t)
+    for (const t of p.topics ?? []) qs.append('topic', String(t))
     if (p.wrongOnly) qs.set('wrong_only', 'true')
     if (p.flaggedOnly) qs.set('flagged_only', 'true')
     if (p.filterCombinator) qs.set('filter_combinator', p.filterCombinator)
@@ -70,7 +70,7 @@ export const api = {
     if (datasources && datasources.length) qs.set('datasource', datasources.join(','))
     if (datasourceFolders && datasourceFolders.length) qs.set('datasource_folder', datasourceFolders.join(','))
     const s = qs.toString()
-    return req<string[]>('GET', `/topics${s ? `?${s}` : ''}`)
+    return req<Topic[]>('GET', `/topics${s ? `?${s}` : ''}`)
   },
 
   // Ephemeral attempt
@@ -132,14 +132,24 @@ export interface Choice {
   id: number; question_id: number; label: string; content: string; is_correct: boolean
 }
 
+export interface Topic {
+  id: number; parent_id: number | null; name: string; has_subtopics: boolean
+  /** Its own questions, not those of the topics under it */
+  question_count: number
+}
+
+export interface QuestionTopic {
+  id: number; parent_id: number | null; name: string; has_subtopics: boolean; parent?: QuestionTopic
+}
+
 export interface Question {
   id: number; data_source_id: number; content: string
-  explanation: string; topic: string; type: string; choices: Choice[]
+  explanation: string; topic: QuestionTopic | null; type: string; choices: Choice[]
 }
 
 export interface QuestionParams {
   datasources?: number[]; datasourceFolders?: number[]
-  topics?: string[]; wrongOnly?: boolean; flaggedOnly?: boolean; filterCombinator?: 'and' | 'or'; folder?: number; limit?: number
+  topics?: number[]; wrongOnly?: boolean; flaggedOnly?: boolean; filterCombinator?: 'and' | 'or'; folder?: number; limit?: number
 }
 
 export interface FlaggedQuestion {
@@ -156,7 +166,7 @@ export interface EphemeralBody {
   count?: number
   datasources?: number[]
   datasource_folders?: number[]
-  topics?: string[]
+  topics?: number[]
   wrong_only?: boolean
   flagged_only?: boolean
   filter_combinator?: 'and' | 'or'
@@ -186,7 +196,10 @@ export interface ResponseResult { response: Response; question: Question }
 
 export interface FolderAnalytics {
   score_over_time: Array<{ date: string; score: number; total: number; pct: number }>
-  weak_topics: Array<{ topic: string; wrong: number; total: number; wrong_pct: number }>
+  weak_topics: Array<{
+    topic_id: number; topic: string; parent_topic: string; has_subtopics: boolean
+    wrong: number; total: number; wrong_pct: number
+  }>
   history: Array<{ attempt_id: number; mode: string; score: number; total: number; completed_at: string }>
   due_for_review: Array<{ id: number; content: string; topic: string }>
 }
