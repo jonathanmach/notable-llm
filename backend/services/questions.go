@@ -18,7 +18,7 @@ type QuestionQuery struct {
 	SourceIDs   []uint
 	GroupIDs    []uint // adds every source inside these groups (and nested groups)
 	NotebookID  *uint
-	Topics      []string
+	TopicIDs    []uint
 	WrongOnly   bool
 	FlaggedOnly bool
 	Combinator  string // "or" or "and" (default) between WrongOnly and FlaggedOnly
@@ -37,7 +37,7 @@ func (q *Questions) List(ctx context.Context, in QuestionQuery) ([]models.Questi
 	return q.store.Questions.Search(ctx, store.QuestionFilter{
 		SourceIDs:   sourceIDs,
 		FolderID:    in.NotebookID,
-		Topics:      in.Topics,
+		TopicIDs:    in.TopicIDs,
 		WrongOnly:   in.WrongOnly,
 		FlaggedOnly: in.FlaggedOnly,
 		Combinator:  combinator,
@@ -45,14 +45,14 @@ func (q *Questions) List(ctx context.Context, in QuestionQuery) ([]models.Questi
 	})
 }
 
-// Topics returns the distinct topics in the given sources and groups, or in
-// every source when both are empty.
-func (q *Questions) Topics(ctx context.Context, sourceIDs, groupIDs []uint) ([]string, error) {
+// Topics returns the topics of the questions in the given sources and groups,
+// or in every source when both are empty, plus the topics above them.
+func (q *Questions) Topics(ctx context.Context, sourceIDs, groupIDs []uint) ([]store.TopicInUse, error) {
 	ids, err := q.withGroups(ctx, sourceIDs, groupIDs)
 	if err != nil {
 		return nil, err
 	}
-	return q.store.Questions.Topics(ctx, ids)
+	return q.store.Topics.InUse(ctx, ids)
 }
 
 // withGroups adds the sources inside groupIDs to sourceIDs.

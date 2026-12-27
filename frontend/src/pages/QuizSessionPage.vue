@@ -181,10 +181,10 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 
       <Transition :name="direction === 'next' ? 'deal-next' : 'deal-prev'" mode="out-in">
         <div :key="q.id" class="flex flex-col gap-[18px]">
-          <span v-if="q.category" class="text-sm muted -mb-3">{{ q.category }}</span>
+          <span v-if="q.topic?.parent" class="text-sm muted -mb-3">{{ q.topic.parent.name }}</span>
           <section class="card card-stack-sm ruled-40 px-[18px] pb-3.5 flex flex-col">
             <div class="h-[50px] border-b-2 border-rule flex items-center justify-between gap-3">
-              <span v-if="q.topic" class="text-sm font-bold px-2.5 py-[3px] rounded-md text-[#1F2328]" style="background: #FFE75A">{{ q.topic }}</span>
+              <span v-if="q.topic" class="text-sm font-bold px-2.5 py-[3px] rounded-md text-[#1F2328]" style="background: #FFE75A">{{ q.topic.name }}</span>
               <span v-else class="text-sm font-semibold muted">Card {{ currentIdx + 1 }}</span>
               <button
                 type="button" class="icon-btn-bare -mr-2.5" :class="{ 'text-rule!': isFlagged }"

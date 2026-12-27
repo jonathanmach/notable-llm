@@ -22,6 +22,7 @@ type Store struct {
 	Folders   *FolderStore
 	Groups    *GroupStore
 	Sources   *SourceStore
+	Topics    *TopicStore
 	Questions *QuestionStore
 	Attempts  *AttemptStore
 	Stats     *StatsStore
@@ -34,6 +35,7 @@ func New(db *gorm.DB) *Store {
 		Folders:   &FolderStore{db: db},
 		Groups:    &GroupStore{db: db},
 		Sources:   &SourceStore{db: db},
+		Topics:    &TopicStore{db: db},
 		Questions: &QuestionStore{db: db},
 		Attempts:  &AttemptStore{db: db},
 		Stats:     &StatsStore{db: db},

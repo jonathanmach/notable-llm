@@ -34,24 +34,24 @@ func (s *QuestionStore) Create(ctx context.Context, q *models.Question) error {
 type QuestionFilter struct {
 	SourceIDs   []uint
 	FolderID    *uint // only questions from this notebook's sources
-	Topics      []string
+	TopicIDs    []uint
 	WrongOnly   bool   // answered wrong at least once and never right
 	FlaggedOnly bool   // flagged on import or flagged in an attempt
 	Combinator  string // "or" joins WrongOnly and FlaggedOnly with OR; otherwise AND
 	Limit       int    // > 0: return this many, in random order
 }
 
-// Search returns the questions matching f, with their choices.
+// Search returns the questions matching f, with their choices and topic.
 func (s *QuestionStore) Search(ctx context.Context, f QuestionFilter) ([]models.Question, error) {
-	tx := s.db.WithContext(ctx).Preload("Choices")
+	tx := s.db.WithContext(ctx).Preload("Choices").Preload("Topic.Parent")
 	if len(f.SourceIDs) > 0 {
 		tx = tx.Where("data_source_id IN ?", f.SourceIDs)
 	}
 	if f.FolderID != nil {
 		tx = tx.Where(`data_source_id IN (SELECT id FROM data_sources WHERE folder_id = ?)`, *f.FolderID)
 	}
-	if len(f.Topics) > 0 {
-		tx = tx.Where("topic IN ?", f.Topics)
+	if len(f.TopicIDs) > 0 {
+		tx = tx.Where("topic_id IN ?", f.TopicIDs)
 	}
 	wrongSQL := `id IN (
 		SELECT question_id FROM responses WHERE is_correct = 0
@@ -86,23 +86,11 @@ func (s *QuestionStore) Search(ctx context.Context, f QuestionFilter) ([]models.
 	return out, err
 }
 
-// Topics returns the distinct non-empty topics, optionally only from the
-// given sources.
-func (s *QuestionStore) Topics(ctx context.Context, sourceIDs []uint) ([]string, error) {
-	var topics []string
-	tx := s.db.WithContext(ctx).Model(&models.Question{}).Distinct("topic").Where("topic != ''")
-	if len(sourceIDs) > 0 {
-		tx = tx.Where("data_source_id IN ?", sourceIDs)
-	}
-	err := tx.Pluck("topic", &topics).Error
-	return topics, err
-}
-
-// WithChoices loads the given questions with their choices, in no particular
-// order. Ids that don't exist are skipped.
+// WithChoices loads the given questions with their choices and topic, in no
+// particular order. Ids that don't exist are skipped.
 func (s *QuestionStore) WithChoices(ctx context.Context, ids []uint) ([]models.Question, error) {
 	var out []models.Question
-	err := s.db.WithContext(ctx).Preload("Choices").Where("id IN ?", ids).Find(&out).Error
+	err := s.db.WithContext(ctx).Preload("Choices").Preload("Topic.Parent").Where("id IN ?", ids).Find(&out).Error
 	return out, err
 }
 
@@ -119,7 +107,7 @@ func (s *QuestionStore) Choice(ctx context.Context, id uint) (*models.Choice, er
 type PickFilter struct {
 	FolderID    uint
 	SourceIDs   []uint
-	Topics      []string
+	TopicIDs    []uint
 	WrongOnly   bool   // answered wrong at least once
 	FlaggedOnly bool   // flagged on import or in an attempt in this notebook
 	Combinator  string // "or" joins WrongOnly and FlaggedOnly with OR; otherwise AND
@@ -135,8 +123,8 @@ func (s *QuestionStore) Pick(ctx context.Context, f PickFilter) ([]uint, error) 
 	if len(f.SourceIDs) > 0 {
 		q = q.Where("questions.data_source_id IN ?", f.SourceIDs)
 	}
-	if len(f.Topics) > 0 {
-		q = q.Where("questions.topic IN ?", f.Topics)
+	if len(f.TopicIDs) > 0 {
+		q = q.Where("questions.topic_id IN ?", f.TopicIDs)
 	}
 	wrongSQL := `questions.id IN (
 		SELECT DISTINCT r.question_id FROM responses r WHERE r.is_correct = 0
@@ -192,9 +180,10 @@ func (s *QuestionStore) Count(ctx context.Context, sourceID uint) (int, error) {
 
 // TopicCount is how many questions in a source have a topic.
 type TopicCount struct {
-	SourceID uint
-	Topic    string
-	Count    int
+	SourceID    uint
+	Topic       string
+	ParentTopic string // empty at the top level
+	Count       int
 }
 
 // TopicCounts returns the number of questions per topic in every source,
@@ -202,10 +191,11 @@ type TopicCount struct {
 func (s *QuestionStore) TopicCounts(ctx context.Context) ([]TopicCount, error) {
 	var out []TopicCount
 	err := s.db.WithContext(ctx).Model(&models.Question{}).
-		Select("data_source_id AS source_id, topic, COUNT(*) AS count").
-		Where("topic != ''").
-		Group("data_source_id, topic").
-		Order("data_source_id, count DESC, topic").
+		Select("data_source_id AS source_id, t.name AS topic, IFNULL(p.name, '') AS parent_topic, COUNT(*) AS count").
+		Joins("JOIN topics t ON t.id = questions.topic_id").
+		Joins("LEFT JOIN topics p ON p.id = t.parent_id").
+		Group("data_source_id, t.id").
+		Order("data_source_id, count DESC, t.name, p.name").
 		Scan(&out).Error
 	return out, err
 }

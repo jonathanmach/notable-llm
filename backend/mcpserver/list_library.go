@@ -62,7 +62,11 @@ func outline(v *services.LibraryView) string {
 			if i == maxTopicsShown {
 				break
 			}
-			names = append(names, t.Topic)
+			if t.ParentTopic != "" {
+				names = append(names, t.ParentTopic+" > "+t.Topic)
+			} else {
+				names = append(names, t.Topic)
+			}
 		}
 		more := ""
 		if extra := len(s.Topics) - maxTopicsShown; extra > 0 {

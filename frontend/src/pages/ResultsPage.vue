@@ -41,7 +41,7 @@ const missed = computed(() => {
 
 const comment = computed(() => {
   const counts = new Map<string, number>()
-  for (const q of missed.value) if (q.topic) counts.set(q.topic, (counts.get(q.topic) ?? 0) + 1)
+  for (const q of missed.value) if (q.topic) counts.set(q.topic.name, (counts.get(q.topic.name) ?? 0) + 1)
   const worst = [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0]
   if (percent.value === 100) return 'Perfect card. Nothing to redo.'
   if (percent.value >= 90) return worst ? `Excellent. Just a look at ${worst}.` : 'Excellent work.'

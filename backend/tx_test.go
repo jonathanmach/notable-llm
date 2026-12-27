@@ -50,7 +50,7 @@ func (a *api) count(table string) int64 {
 // counts snapshots the row count of every table the tests touch.
 func (a *api) counts() map[string]int64 {
 	out := map[string]int64{}
-	for _, t := range []string{"folders", "data_source_folders", "data_sources", "questions", "choices",
+	for _, t := range []string{"folders", "data_source_folders", "data_sources", "topics", "questions", "choices",
 		"attempts", "attempt_qs", "responses", "flagged_questions"} {
 		out[t] = a.count(t)
 	}

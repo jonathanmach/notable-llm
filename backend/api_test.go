@@ -136,6 +136,20 @@ func (a *api) questions(query string) []obj {
 	return qs
 }
 
+// topicID returns the id of the top-level topic called name.
+func (a *api) topicID(name string) int {
+	a.t.Helper()
+	var topics []obj
+	a.json("GET", "/api/topics", nil, 200, &topics)
+	for _, tp := range topics {
+		if tp["name"] == name && tp["parent_id"] == nil {
+			return num(tp["id"])
+		}
+	}
+	a.t.Fatalf("no topic %q in %v", name, topics)
+	return 0
+}
+
 func ids(items []obj, key string) []int {
 	out := make([]int, len(items))
 	for i, it := range items {
@@ -450,31 +464,76 @@ func TestSources_ImportRejectsBadQuestions(t *testing.T) {
 	}
 }
 
-func TestSources_ImportCategory(t *testing.T) {
+func TestTopics_UnderAParent(t *testing.T) {
 	a := newAPI(t)
-	fid := a.folder("nb")
-	qs := []obj{
-		{"id": "with", "question": "With?", "options": []string{"a", "b"}, "correct": 0, "explanation": "e", "topic": "t", "category": "System Design"},
-		{"id": "without", "question": "Without?", "options": []string{"a", "b"}, "correct": 0, "explanation": "e", "topic": "t"},
+	fid, other := a.folder("nb"), a.folder("other")
+	q := func(id, topic, parent string) obj {
+		return obj{"id": id, "question": id + "?", "options": []string{"a", "b"}, "correct": 0, "explanation": "e", "topic": topic, "parent_topic": parent}
 	}
-	b, _ := json.Marshal(qs)
-	path := filepath.Join(a.dir, "categories.json")
-	os.WriteFile(path, b, 0o644)
-	a.json("POST", fmt.Sprintf("/api/folders/%d/datasources/import", fid), obj{"name": "categories", "file_path": path}, 200, nil)
+	load := func(fid int, name string, qs ...obj) {
+		b, _ := json.Marshal(qs)
+		path := filepath.Join(a.dir, name+".json")
+		os.WriteFile(path, b, 0o644)
+		a.json("POST", fmt.Sprintf("/api/folders/%d/datasources/import", fid), obj{"name": name, "file_path": path}, 200, nil)
+	}
+	load(fid, "one", q("sd-cache", "Caching", "System Design"), q("sd-ids", "IDs", "System Design"),
+		q("be-cache", "Caching", "Back-end"), q("sd", "System Design", ""), q("loose", "Git", ""))
+	load(other, "two", q("sd-cache-2", " Caching ", "System Design"))
 
-	// The quiz screen reads the questions from the attempt.
+	// Both notebooks use the same topics, and each question carries its parent.
+	topic := map[any]obj{}
+	for _, q := range a.questions("") {
+		topic[q["external_id"]] = q["topic"].(obj)
+	}
+	if topic["sd-cache"]["id"] != topic["sd-cache-2"]["id"] || topic["sd-cache"]["id"] == topic["be-cache"]["id"] {
+		t.Errorf("Caching should be one topic per parent: %v", topic)
+	}
+	if topic["sd-cache"]["parent_id"] != topic["sd"]["id"] || topic["sd-cache"]["parent"].(obj)["name"] != "System Design" {
+		t.Errorf("parent: %v", topic["sd-cache"])
+	}
+	if topic["loose"]["parent_id"] != nil || topic["loose"]["parent"] != nil {
+		t.Errorf("top-level topic: %v", topic["loose"])
+	}
+
+	// The topic list has the parents too, with only their own questions counted.
+	var list []obj
+	a.json("GET", "/api/topics", nil, 200, &list)
+	counts := map[string]int{}
+	for _, tp := range list {
+		counts[fmt.Sprint(tp["name"], " in ", tp["parent_id"])] = num(tp["question_count"])
+	}
+	in := func(name string, parent any) string { return fmt.Sprint(name, " in ", parent) }
+	want := map[string]int{
+		in("System Design", nil): 1, in("Back-end", nil): 0, in("Git", nil): 1,
+		in("Caching", topic["sd"]["id"]): 2, in("IDs", topic["sd"]["id"]): 1, in("Caching", topic["be-cache"]["parent_id"]): 1,
+	}
+	if fmt.Sprint(counts) != fmt.Sprint(want) {
+		t.Errorf("topics = %v, want %v", counts, want)
+	}
+
+	// A quiz on one Caching gets that one only, from this notebook only.
 	var att obj
-	a.json("POST", fmt.Sprintf("/api/folders/%d/attempts", fid), obj{"mode": "practice"}, 200, &att)
+	a.json("POST", fmt.Sprintf("/api/folders/%d/attempts", fid), obj{"mode": "practice", "topics": []any{topic["sd-cache"]["id"]}}, 200, &att)
 	var detail struct {
 		Questions []obj `json:"questions"`
 	}
 	a.json("GET", fmt.Sprintf("/api/attempts/%d", num(att["id"])), nil, 200, &detail)
-	got := map[any]any{}
-	for _, q := range detail.Questions {
-		got[q["external_id"]] = q["category"]
+	if len(detail.Questions) != 1 || detail.Questions[0]["external_id"] != "sd-cache" ||
+		detail.Questions[0]["topic"].(obj)["parent"].(obj)["name"] != "System Design" {
+		t.Fatalf("quiz on System Design > Caching: %v", detail.Questions)
 	}
-	if len(got) != 2 || got["with"] != "System Design" || got["without"] != "" {
-		t.Fatalf("categories: %v", got)
+
+	// Results are kept apart too.
+	ap := fmt.Sprintf("/api/attempts/%d", num(att["id"]))
+	a.json("POST", ap+"/responses", obj{"question_id": detail.Questions[0]["id"], "choice_id": correctChoice(detail.Questions[0])}, 200, nil)
+	a.json("PATCH", ap+"/complete", nil, 200, nil)
+	var an struct {
+		WeakTopics []obj `json:"weak_topics"`
+	}
+	a.json("GET", fmt.Sprintf("/api/folders/%d/analytics", fid), nil, 200, &an)
+	if len(an.WeakTopics) != 1 || an.WeakTopics[0]["topic_id"] != topic["sd-cache"]["id"] ||
+		an.WeakTopics[0]["topic"] != "Caching" || an.WeakTopics[0]["parent_topic"] != "System Design" {
+		t.Errorf("weak_topics: %v", an.WeakTopics)
 	}
 }
 
@@ -536,16 +595,18 @@ func TestQuestions_FiltersAndTopics(t *testing.T) {
 	a.json("POST", fmt.Sprintf("/api/folders/%d/datasource-folders", fid), obj{"name": "G"}, 200, &g)
 	a.json("PATCH", fmt.Sprintf("/api/datasources/%d", num(ds2["id"])), obj{"data_source_folder_id": g["id"]}, 200, nil)
 
+	iam, gke := a.topicID("IAM"), a.topicID("GKE")
 	cases := map[string]int{
 		"": 9,
 		fmt.Sprintf("datasource=%d", num(ds1["id"])):                    4,
 		fmt.Sprintf("datasource=%d,%d", num(ds1["id"]), num(ds2["id"])): 6,
 		fmt.Sprintf("datasource_folder=%d", num(g["id"])):               2,
 		fmt.Sprintf("folder=%d", fid):                                   6,
-		fmt.Sprintf("folder=%d&topic=IAM", fid):                         2,
-		fmt.Sprintf("folder=%d&topic=IAM&topic=GKE", fid):               4,
-		"topic=IAM": 5,
-		"limit=3":   3,
+		fmt.Sprintf("folder=%d&topic=%d", fid, iam):                     2,
+		fmt.Sprintf("folder=%d&topic=%d&topic=%d", fid, iam, gke):       4,
+		fmt.Sprintf("topic=%d", iam):                                    5,
+		"topic=IAM":                                                     0, // ids, not names
+		"limit=3":                                                       3,
 	}
 	for q, want := range cases {
 		if got := len(a.questions(q)); got != want {
@@ -553,13 +614,13 @@ func TestQuestions_FiltersAndTopics(t *testing.T) {
 		}
 	}
 
-	var topics []string
+	var topics []obj
 	a.json("GET", "/api/topics?datasource="+fmt.Sprint(num(ds1["id"])), nil, 200, &topics)
 	if len(topics) != 2 {
 		t.Errorf("topics for ds1 = %v", topics)
 	}
 	a.json("GET", "/api/topics?datasource_folder="+fmt.Sprint(num(g["id"])), nil, 200, &topics)
-	if len(topics) != 1 || topics[0] != "GKE" {
+	if len(topics) != 1 || topics[0]["name"] != "GKE" || num(topics[0]["question_count"]) != 2 {
 		t.Errorf("topics for group = %v", topics)
 	}
 	a.json("GET", "/api/topics", nil, 200, &topics)
@@ -620,11 +681,11 @@ func TestAttempts_Ephemeral(t *testing.T) {
 	if num(att["total"]) != 4 {
 		t.Fatalf("count 4: %v", att)
 	}
-	a.json("POST", base, obj{"mode": "exam", "count": 10, "topic": "IAM"}, 200, &att)
+	a.json("POST", base, obj{"mode": "exam", "count": 10, "topics": []int{a.topicID("IAM")}}, 200, &att)
 	if num(att["total"]) != 3 {
 		t.Fatalf("topic IAM: %v", att)
 	}
-	a.json("POST", base, obj{"mode": "exam", "count": 10, "topics": []string{"IAM", "VPC"}, "datasources": []int{num(ds["id"])}}, 200, &att)
+	a.json("POST", base, obj{"mode": "exam", "count": 10, "topics": []int{a.topicID("IAM"), a.topicID("VPC")}, "datasources": []int{num(ds["id"])}}, 200, &att)
 	if num(att["total"]) != 6 {
 		t.Fatalf("topics + datasource: %v", att)
 	}

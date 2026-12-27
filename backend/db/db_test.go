@@ -128,6 +128,7 @@ func TestOpenAdoptsPreGooseDatabase(t *testing.T) {
 		"INSERT INTO folders (id, name) VALUES (1, 'nb')",
 		"INSERT INTO quizzes (id, folder_id, name) VALUES (1, 1, 'saved')",
 		"INSERT INTO attempts (id, folder_id, quiz_id, mode, score, total) VALUES (1, 1, 1, 'exam', 3, 5)",
+		"INSERT INTO questions (id, content, topic) VALUES (1, 'a', 'IAM'), (2, 'b', 'GKE'), (3, 'c', 'IAM'), (4, 'd', ''), (5, 'e', NULL)",
 	} {
 		if err := old.Exec(sql).Error; err != nil {
 			t.Fatalf("set up old database: %v", err)
@@ -159,6 +160,48 @@ func TestOpenAdoptsPreGooseDatabase(t *testing.T) {
 	var a models.Attempt
 	if err := gdb.First(&a, 1).Error; err != nil || a.Score != 3 || a.Total != 5 || a.Mode != "exam" {
 		t.Errorf("attempt not kept: %+v, %v", a, err)
+	}
+
+	// Topic texts became topics, one per distinct text, and questions point at them.
+	var topics []models.Topic
+	gdb.Order("id").Find(&topics)
+	if len(topics) != 2 || topics[0].Name != "GKE" || topics[1].Name != "IAM" || topics[0].ParentID != nil {
+		t.Errorf("topics: %+v", topics)
+	}
+	var qs []models.Question
+	gdb.Preload("Topic").Order("id").Find(&qs)
+	var got []string
+	for _, q := range qs {
+		if q.Topic == nil {
+			got = append(got, "-")
+		} else {
+			got = append(got, q.Topic.Name)
+		}
+	}
+	if want := []string{"IAM", "GKE", "IAM", "-", "-"}; !slices.Equal(got, want) {
+		t.Errorf("question topics = %v, want %v", got, want)
+	}
+}
+
+// TestTopicNamesAreUniqueUnderTheirParent checks the database refuses a
+// repeated name, at the top level too, where parent_id is NULL.
+func TestTopicNamesAreUniqueUnderTheirParent(t *testing.T) {
+	gdb := openTemp(t)
+	sd, be := models.Topic{Name: "System Design"}, models.Topic{Name: "Back-end"}
+	for _, topic := range []*models.Topic{&sd, &be} {
+		if err := gdb.Create(topic).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, topic := range []models.Topic{{Name: "Caching", ParentID: &sd.ID}, {Name: "Caching", ParentID: &be.ID}, {Name: "Caching"}} {
+		if err := gdb.Create(&topic).Error; err != nil {
+			t.Errorf("same name under another parent refused: %v", err)
+		}
+	}
+	for _, topic := range []models.Topic{{Name: "Caching", ParentID: &sd.ID}, {Name: "Caching"}} {
+		if err := gdb.Create(&topic).Error; err == nil {
+			t.Errorf("repeated name accepted: %+v", topic)
+		}
 	}
 }
 
