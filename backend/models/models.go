@@ -34,12 +34,15 @@ type DataSourceFolder struct {
 
 // Topic is a subject questions are about, such as "Caching". It can sit under
 // another topic, such as "System Design", and is shared by every notebook. A
-// name is unique under its parent.
+// name is unique under its parent. Topics go two levels deep, no further.
 type Topic struct {
 	ID       uint   `gorm:"primaryKey" json:"id"`
 	ParentID *uint  `gorm:"index" json:"parent_id"`
 	Name     string `json:"name"`
 	Parent   *Topic `gorm:"foreignKey:ParentID" json:"parent,omitempty"`
+	// HasSubtopics is whether any question is about a topic under this one.
+	// Not a column: the queries that return topics work it out.
+	HasSubtopics bool `gorm:"->;-:migration" json:"has_subtopics"`
 }
 
 type Question struct {

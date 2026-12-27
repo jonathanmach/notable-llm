@@ -12,11 +12,12 @@ type StatsStore struct{ db *gorm.DB }
 
 // TopicTally counts answers per topic.
 type TopicTally struct {
-	TopicID     uint
-	Topic       string
-	ParentTopic string // empty at the top level
-	Wrong       int
-	Total       int
+	TopicID      uint
+	Topic        string
+	ParentTopic  string // empty at the top level
+	HasSubtopics bool   // see models.Topic
+	Wrong        int
+	Total        int
 }
 
 // TopicTallies counts wrong and total answers per topic across the given
@@ -27,6 +28,7 @@ func (s *StatsStore) TopicTallies(ctx context.Context, attemptIDs []uint) ([]Top
 		SELECT t.id AS topic_id,
 			   t.name AS topic,
 			   IFNULL(p.name, '') AS parent_topic,
+			   `+hasSubtopics("t")+`,
 			   SUM(CASE WHEN r.is_correct = 0 THEN 1 ELSE 0 END) as wrong,
 			   COUNT(*) as total
 		FROM responses r

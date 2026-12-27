@@ -133,13 +133,13 @@ export interface Choice {
 }
 
 export interface Topic {
-  id: number; parent_id: number | null; name: string
+  id: number; parent_id: number | null; name: string; has_subtopics: boolean
   /** Its own questions, not those of the topics under it */
   question_count: number
 }
 
 export interface QuestionTopic {
-  id: number; parent_id: number | null; name: string; parent?: QuestionTopic
+  id: number; parent_id: number | null; name: string; has_subtopics: boolean; parent?: QuestionTopic
 }
 
 export interface Question {
@@ -196,7 +196,10 @@ export interface ResponseResult { response: Response; question: Question }
 
 export interface FolderAnalytics {
   score_over_time: Array<{ date: string; score: number; total: number; pct: number }>
-  weak_topics: Array<{ topic_id: number; topic: string; parent_topic: string; wrong: number; total: number; wrong_pct: number }>
+  weak_topics: Array<{
+    topic_id: number; topic: string; parent_topic: string; has_subtopics: boolean
+    wrong: number; total: number; wrong_pct: number
+  }>
   history: Array<{ attempt_id: number; mode: string; score: number; total: number; completed_at: string }>
   due_for_review: Array<{ id: number; content: string; topic: string }>
 }

@@ -148,8 +148,7 @@ const topicRows = computed<TopicNode[]>(() => {
 const chips = computed(() => {
   const walk = (nodes: TopicNode[]): Array<{ label: string; ids: number[] }> => nodes.flatMap(n => {
     if (topicState(n) === 'on') return [{ label: n.label, ids: n.ids }]
-    const own = pickedValid.value.includes(n.id) ? [{ label: n.label, ids: [n.id] }] : []
-    return [...own, ...walk(n.children)]
+    return walk(n.children)
   })
   return walk(topicTree.value)
 })
@@ -338,7 +337,7 @@ function submit() {
         </div>
         <div class="max-h-[300px] overflow-y-auto -mx-4 px-4 border-t border-hair">
           <div
-            v-for="n in topicRows" :key="n.id"
+            v-for="n in topicRows" :key="`${n.id}-${n.depth}`"
             class="flex items-center gap-1 border-b border-hair"
             :style="{ paddingLeft: n.depth * 30 + 'px' }"
           >

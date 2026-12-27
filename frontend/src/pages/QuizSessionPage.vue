@@ -8,6 +8,7 @@ import BackButton from '../components/BackButton.vue'
 import FormattedText from '../components/FormattedText.vue'
 import { useSwipe } from '../composables/useSwipe'
 import { modeLabel } from '../lib/format'
+import { topicNames } from '../lib/topics'
 
 const route = useRoute()
 const router = useRouter()
@@ -35,6 +36,10 @@ watch(() => data.value?.attempt.id, id => {
 }, { immediate: true })
 
 const q = computed(() => questions.value[currentIdx.value])
+const topic = computed(() => {
+  const t = q.value?.topic
+  return t && topicNames(t.name, t.parent?.name, t.has_subtopics)
+})
 const response = computed(() => (q.value ? responses.value.get(q.value.id) : undefined))
 const answered = computed(() => !!response.value)
 const isFlagged = computed(() => (q.value ? flagged.value.has(q.value.id) : false))
@@ -181,10 +186,10 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 
       <Transition :name="direction === 'next' ? 'deal-next' : 'deal-prev'" mode="out-in">
         <div :key="q.id" class="flex flex-col gap-[18px]">
-          <span v-if="q.topic?.parent" class="text-sm muted -mb-3">{{ q.topic.parent.name }}</span>
+          <span v-if="topic?.area" class="text-sm muted -mb-3">{{ topic.area }}</span>
           <section class="card card-stack-sm ruled-40 px-[18px] pb-3.5 flex flex-col">
             <div class="h-[50px] border-b-2 border-rule flex items-center justify-between gap-3">
-              <span v-if="q.topic" class="text-sm font-bold px-2.5 py-[3px] rounded-md text-[#1F2328]" style="background: #FFE75A">{{ q.topic.name }}</span>
+              <span v-if="topic" class="text-sm font-bold px-2.5 py-[3px] rounded-md text-[#1F2328]" style="background: #FFE75A">{{ topic.name }}</span>
               <span v-else class="text-sm font-semibold muted">Card {{ currentIdx + 1 }}</span>
               <button
                 type="button" class="icon-btn-bare -mr-2.5" :class="{ 'text-rule!': isFlagged }"

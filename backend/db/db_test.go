@@ -75,8 +75,8 @@ func checkSchema(t *testing.T, gdb *gorm.DB) {
 		}
 		inModel := map[string]bool{}
 		for _, f := range stmt.Schema.Fields {
-			if f.DBName == "" {
-				continue // relation, not a column
+			if f.DBName == "" || f.IgnoreMigration {
+				continue // relation or worked out by a query, not a column
 			}
 			inModel[f.DBName] = true
 			if !inDB[f.DBName] {

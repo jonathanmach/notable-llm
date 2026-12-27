@@ -204,17 +204,18 @@ func addQuestions(ctx context.Context, tx *store.Store, ds *models.DataSource, i
 }
 
 // findTopic returns the topic a validated input belongs to. The topic, and the
-// one it sits under, are created the first time a question uses them.
+// one it sits under, are created the first time a question uses them. The one
+// above is always looked up at the top level, which keeps topics two levels
+// deep.
 func findTopic(ctx context.Context, tx *store.Store, it QuestionInput) (*models.Topic, error) {
-	var parentID *uint
+	var parent *models.Topic
 	if name := strings.TrimSpace(it.ParentTopic); name != "" {
-		parent, err := tx.Topics.FindOrCreate(ctx, nil, name)
-		if err != nil {
+		var err error
+		if parent, err = tx.Topics.FindOrCreate(ctx, nil, name); err != nil {
 			return nil, err
 		}
-		parentID = &parent.ID
 	}
-	return tx.Topics.FindOrCreate(ctx, parentID, strings.TrimSpace(it.Topic))
+	return tx.Topics.FindOrCreate(ctx, parent, strings.TrimSpace(it.Topic))
 }
 
 // newQuestion turns a validated input into a question with labelled choices.

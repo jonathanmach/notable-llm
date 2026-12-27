@@ -43,7 +43,7 @@ type QuestionFilter struct {
 
 // Search returns the questions matching f, with their choices and topic.
 func (s *QuestionStore) Search(ctx context.Context, f QuestionFilter) ([]models.Question, error) {
-	tx := s.db.WithContext(ctx).Preload("Choices").Preload("Topic.Parent")
+	tx := preloadTopic(s.db.WithContext(ctx)).Preload("Choices")
 	if len(f.SourceIDs) > 0 {
 		tx = tx.Where("data_source_id IN ?", f.SourceIDs)
 	}
@@ -90,7 +90,7 @@ func (s *QuestionStore) Search(ctx context.Context, f QuestionFilter) ([]models.
 // particular order. Ids that don't exist are skipped.
 func (s *QuestionStore) WithChoices(ctx context.Context, ids []uint) ([]models.Question, error) {
 	var out []models.Question
-	err := s.db.WithContext(ctx).Preload("Choices").Preload("Topic.Parent").Where("id IN ?", ids).Find(&out).Error
+	err := preloadTopic(s.db.WithContext(ctx)).Preload("Choices").Where("id IN ?", ids).Find(&out).Error
 	return out, err
 }
 

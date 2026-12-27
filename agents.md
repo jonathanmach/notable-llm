@@ -56,7 +56,7 @@ Folder            id, parent_id(nullable), name, description, color, created_at 
 DataSourceFolder  id, folder_id, parent_id(nullable), name, description, created_at ← group of sources; nests
 DataSource        id, folder_id, data_source_folder_id(nullable), name, description,
                   file_path, format, imported_at, question_count                  ← source (question bank)
-Topic             id, parent_id(nullable), name                                   ← nests; shared by every notebook
+Topic             id, parent_id(nullable), name                                   ← two levels at most; shared by every notebook
 Question          id, data_source_id, external_id(nullable; unique per source), content,
                   explanation, topic_id(nullable), type("mcq"), flagged
 Choice            id, question_id, label(A–F), content, is_correct
@@ -94,7 +94,7 @@ DELETE /api/datasources/{id}
 
 # Questions (for building quick quizzes)
 GET    /api/questions?folder=&datasource=1,2&datasource_folder=&topic=(id, repeatable)&wrong_only=&flagged_only=&filter_combinator=and|or&limit=
-GET    /api/topics?datasource=&datasource_folder=     → [{id, parent_id, name, question_count}], with the topics above them
+GET    /api/topics?datasource=&datasource_folder=     → [{id, parent_id, name, has_subtopics, question_count}], with the topics above them
 
 # Quick quiz (attempt)
 POST   /api/folders/{fid}/attempts             body: {mode, question_ids} or {mode, count, datasources,
@@ -161,6 +161,8 @@ DELETE /api/attempts/{aid}/flagged-questions/{qid}
 - `options` can have 2–6 entries, none empty and no two the same (ignoring case and spacing); labels A–F are assigned automatically
 - `question`, `explanation` and `topic` are required (not empty); `topic` drives filtering and the weak-topics analytic
 - `parent_topic` is optional: it puts the topic under a broader one, such as "Caching" under "System Design". Topics are created the first time a question uses them and matched by exact name, so "Caching" under "System Design" and "Caching" under "Back-end" are two topics
+- Topics go two levels deep, no further: the card has one place for the area and one for the topic. `parent_topic` always names a topic at the top level, and `store.TopicStore.FindOrCreate` refuses a third level
+- Questions with an area as their `topic` ("System Design" when "Caching" is under it) are shown as "General" in that area. It's only a label, made in `frontend/src/lib/topics.ts` from `has_subtopics`
 - `id` is optional but must be unique within the file
 - Limits: question 2,000 characters, explanation 8,000, option 1,000, topic and parent topic 100, id 200; at most 500 questions per import
 - `id` is stored as `questions.external_id`. `services.Sources.AddQuestions` adds to an existing source and skips questions already in it (same `id`, or same text ignoring case and spacing), reporting each skip; `dry_run` reports without saving. Import always creates a new source and uses the same code.
@@ -172,7 +174,7 @@ DELETE /api/attempts/{aid}/flagged-questions/{qid}
 `GET /api/folders/{id}/analytics` returns:
 
 - **score_over_time**: `[{date, score, total, pct}]` — one entry per completed attempt, chronological
-- **weak_topics**: `[{topic_id, topic, parent_topic, wrong, total, wrong_pct}]` — aggregated across all folder attempts, sorted by wrong% desc
+- **weak_topics**: `[{topic_id, topic, parent_topic, has_subtopics, wrong, total, wrong_pct}]` — aggregated across all folder attempts, sorted by wrong% desc
 - **history**: `[{attempt_id, mode, score, total, completed_at}]`
 - **due_for_review**: questions wrong ≥ 2 times with no correct answer in the last 7 days
 

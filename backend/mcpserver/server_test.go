@@ -72,7 +72,7 @@ func seed(t *testing.T, st *store.Store) {
 	must(err)
 	containers, err := st.Topics.FindOrCreate(ctx, nil, "Containers")
 	must(err)
-	gke, err := st.Topics.FindOrCreate(ctx, &containers.ID, "GKE")
+	gke, err := st.Topics.FindOrCreate(ctx, containers, "GKE")
 	must(err)
 	for i, topic := range []*models.Topic{iam, iam, gke} {
 		must(st.Questions.Create(ctx, &models.Question{DataSourceID: exam.ID, Content: fmt.Sprintf("Q%d?", i), TopicID: &topic.ID, Type: "mcq"}))
